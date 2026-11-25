@@ -1,0 +1,272 @@
+.worker-dashboard {
+    min-height: 100vh;
+    background: #f7f8f5;
+    color: #17231d;
+}
+
+.worker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 6%;
+    background: #ffffff;
+    border-bottom: 1px solid #e5eae5;
+}
+
+.worker-brand {
+    font-size: 24px;
+    font-weight: 800;
+    text-decoration: none;
+    color: #17231d;
+}
+
+.worker-brand span {
+    color: #237b52;
+}
+
+.worker-role {
+    padding: 8px 14px;
+    border-radius: 20px;
+    background: #e8f4ec;
+    color: #237b52;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.worker-content {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 24px;
+}
+
+.worker-heading {
+    margin-bottom: 30px;
+}
+
+.worker-eyebrow {
+    color: #237b52;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+}
+
+.worker-heading h1 {
+    margin: 10px 0;
+    font-size: clamp(28px, 4vw, 38px);
+}
+
+.worker-heading > p:last-child {
+    color: #6b756e;
+    line-height: 1.6;
+}
+
+.worker-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin-bottom: 36px;
+}
+
+.worker-stat {
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #e5eae5;
+    border-radius: 14px;
+}
+
+.worker-stat p {
+    margin: 0 0 12px;
+    color: #6b756e;
+    font-size: 14px;
+}
+
+.worker-stat h2 {
+    margin: 0;
+    font-size: 32px;
+}
+
+.worker-complaints-section {
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #e5eae5;
+    border-radius: 16px;
+}
+
+.worker-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 22px;
+}
+
+.worker-section-heading h2 {
+    margin: 0;
+    font-size: 21px;
+}
+
+.worker-section-heading span {
+    color: #6b756e;
+    font-size: 13px;
+}
+
+.worker-complaint-list {
+    display: grid;
+    gap: 16px;
+}
+
+.worker-complaint-card {
+    padding: 22px;
+    border: 1px solid #e5eae5;
+    border-radius: 12px;
+}
+
+.worker-card-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.worker-card-heading h3 {
+    margin: 0 0 8px;
+    font-size: 18px;
+}
+
+.worker-card-heading p {
+    margin: 0;
+    color: #6b756e;
+    font-size: 13px;
+}
+
+.worker-status {
+    display: inline-block;
+    padding: 7px 10px;
+    border-radius: 20px;
+    background: #f0f2f0;
+    color: #46534a;
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.worker-status.status-assigned {
+    background: #fff2d9;
+    color: #8a5b00;
+}
+
+.worker-status.status-in_progress {
+    background: #e5efff;
+    color: #2456a6;
+}
+
+.worker-status.status-resolved {
+    background: #e5f5e9;
+    color: #237b52;
+}
+
+.worker-description {
+    margin: 20px 0;
+    color: #46534a;
+    line-height: 1.7;
+}
+
+.worker-card-details {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.worker-card-details p {
+    margin: 0;
+    color: #6b756e;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.worker-card-details strong {
+    color: #17231d;
+}
+
+.worker-view-link {
+    display: inline-block;
+    color: #237b52;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.worker-view-link:hover {
+    text-decoration: underline;
+}
+
+.worker-message,
+.worker-error {
+    padding: 16px;
+    border-radius: 10px;
+    line-height: 1.5;
+}
+
+.worker-message {
+    background: #f7f8f5;
+    color: #6b756e;
+}
+
+.worker-error {
+    background: #fff0f0;
+    color: #b42318;
+}
+
+@media (max-width: 700px) {
+    .worker-header {
+        padding: 16px 5%;
+    }
+
+    .worker-content {
+        padding: 28px 16px;
+    }
+
+    .worker-stats {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .worker-complaints-section {
+        padding: 16px;
+    }
+
+    .worker-complaint-card {
+        padding: 16px;
+    }
+
+    .worker-card-heading {
+        flex-direction: column;
+    }
+}
+
+.worker-card-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.worker-action-button {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 8px;
+    background: #237b52;
+    color: #ffffff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.worker-action-button:hover {
+    background: #1b6442;
+}
+
+.worker-action-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

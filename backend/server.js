@@ -1,30 +1,44 @@
-const express=require("express");
-const app=express();
-const dotenv=require("dotenv");
+
+// Load environment variables before importing application modules
+require("dotenv").config();
+
+const express = require("express");
+const cors = require("cors");
 const cookieParser = require("cookie-parser");
-const connectDB=require("./config/db.js");
+
+// Import database connection and application routes
+const connectDB = require("./config/db.js");
 const authRoutes = require("./routes/authRoutes");
-const complaintRoutes=require("./routes/complaintRoutes.js");
+const complaintRoutes = require("./routes/complaintRoutes.js");
+const userRoutes = require("./routes/userRoutes.js");
 
-dotenv.config();
+const app = express();
 
+// Connect to MongoDB
 connectDB();
+
+// Configure application middleware
+app.use(cors({
+    origin: "http://localhost:5173",
+    credentials: true,
+}));
 
 app.use(express.json());
 app.use(cookieParser());
 
+// Register API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/complaints", complaintRoutes);
+app.use("/api/users", userRoutes);
 
-app.get("/",(req,res)=>{
-    res.send("i am yash, a software developer...");
-})
+// Health-check route
+app.get("/", (req, res) => {
+    res.send("Civic Social API is running");
+});
 
-
-
+// Start the backend server
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT,()=>{
-   
-    console.log("the backend server is listening.....");
-})
+app.listen(PORT, () => {
+    console.log(`Backend server is running on port ${PORT}`);
+});

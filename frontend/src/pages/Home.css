@@ -1,0 +1,138 @@
+
+.home {
+    min-height: 100vh;
+    background: #f7f8f5;
+    color: #17231d;
+    font-family: Arial, sans-serif;
+}
+
+.navbar {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 28px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.brand {
+    color: #17231d;
+    font-size: 25px;
+    font-weight: 800;
+    text-decoration: none;
+    letter-spacing: -1px;
+}
+
+.brand span {
+    color: #27845b;
+}
+
+.nav-links {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+}
+
+.login-link {
+    color: #17231d;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.start-button,
+.primary-button {
+    background: #237b52;
+    color: white;
+    padding: 13px 21px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.hero {
+    max-width: 1200px;
+    min-height: 75vh;
+    margin: 0 auto;
+    padding: 90px 32px;
+    display: flex;
+    align-items: center;
+}
+
+.hero-content {
+    max-width: 720px;
+}
+
+.eyebrow {
+    color: #237b52;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 3px;
+}
+
+.hero h1 {
+    margin: 24px 0;
+    font-size: clamp(48px, 7vw, 82px);
+    line-height: 1.05;
+    letter-spacing: -4px;
+    color: #17231d;
+}
+
+.hero h1 span {
+    color: #27845b;
+}
+
+.hero-description {
+    max-width: 560px;
+    color: #66716a;
+    font-size: 18px;
+    line-height: 1.8;
+}
+
+.hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    margin-top: 32px;
+}
+
+.primary-button span {
+    margin-left: 12px;
+}
+
+.secondary-button {
+    color: #17231d;
+    border: 1px solid #d7ded8;
+    padding: 13px 21px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.hero-note {
+    margin-top: 30px;
+    color: #7a847d;
+    font-size: 13px;
+}
+
+@media (max-width: 600px) {
+    .navbar {
+        padding: 22px 18px;
+    }
+
+    .nav-links {
+        gap: 14px;
+    }
+
+    .hero {
+        padding: 65px 22px;
+    }
+
+    .hero h1 {
+        letter-spacing: -2px;
+    }
+
+    .hero-description {
+        font-size: 16px;
+    }
+}

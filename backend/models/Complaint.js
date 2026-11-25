@@ -54,7 +54,7 @@ const complaintSchema = new mongoose.Schema(
 
         location: {
             type: String,
-            
+            required: true 
         },
 
         images: {

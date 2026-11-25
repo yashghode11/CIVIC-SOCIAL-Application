@@ -1,0 +1,364 @@
+
+.details-page {
+    min-height: 100vh;
+    background: #f7f8f5;
+    color: #17231d;
+    font-family: Arial, sans-serif;
+}
+
+.details-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 24px 6%;
+    background: #fff;
+    border-bottom: 1px solid #e5eae5;
+}
+
+.details-brand {
+    color: #17231d;
+    font-size: 24px;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.details-brand span {
+    color: #27845b;
+}
+
+.details-back-link {
+    color: #237b52;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.details-card {
+    width: calc(100% - 40px);
+    max-width: 850px;
+    margin: 48px auto;
+    padding: 36px;
+    box-sizing: border-box;
+    background: #fff;
+    border: 1px solid #e5eae5;
+    border-radius: 16px;
+    box-shadow: 0 16px 45px rgba(23, 35, 29, 0.05);
+}
+
+.details-eyebrow {
+    color: #237b52;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.details-card h1 {
+    margin: 14px 0 20px;
+    color: #17231d;
+    font-size: clamp(28px, 5vw, 40px);
+    overflow-wrap: anywhere;
+}
+
+.details-status {
+    display: inline-block;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: #edf0ed;
+    color: #45564a;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.details-status.status-in_progress,
+.details-status.status-assigned {
+    background: #fff3d8;
+    color: #865d08;
+}
+
+.details-status.status-resolved,
+.details-status.status-verified {
+    background: #e3f5e8;
+    color: #237b52;
+}
+
+.details-status.status-reported,
+.details-status.status-under_review,
+.details-status.status-reopened {
+    background: #e8efff;
+    color: #315ca8;
+}
+
+.details-field {
+    margin-top: 30px;
+}
+
+.details-field h2 {
+    margin: 0 0 10px;
+    color: #17231d;
+    font-size: 15px;
+}
+
+.details-field p {
+    color: #6b756e;
+    font-size: 15px;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
+
+.details-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 28px;
+    margin-top: 12px;
+}
+
+.details-error {
+    padding: 40px 20px 16px;
+    color: #b42318;
+}
+
+@media (max-width: 560px) {
+    .details-header {
+        padding: 20px;
+        gap: 12px;
+    }
+
+    .details-card {
+        margin: 24px auto;
+        padding: 24px 20px;
+    }
+
+    .details-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+
+
+.details-timeline {
+    margin-top: 24px;
+}
+
+.details-timeline > h2 {
+    margin-bottom: 28px;
+}
+
+.timeline-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.timeline-step {
+    display: flex;
+    gap: 16px;
+    position: relative;
+    padding-bottom: 30px;
+}
+
+.timeline-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 17px;
+    top: 38px;
+    width: 2px;
+    height: calc(100% - 38px);
+    background: #dfe5df;
+}
+
+.timeline-step.completed:not(:last-child)::after {
+    background: var(--color-primary, #237b52);
+}
+
+.timeline-marker {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    border-radius: 50%;
+    border: 2px solid #dfe5df;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    color: #778078;
+    font-weight: 600;
+    z-index: 1;
+}
+
+.timeline-step.completed .timeline-marker {
+    background: var(--color-primary, #237b52);
+    color: white;
+    border-color: var(--color-primary, #237b52);
+}
+
+.timeline-step.current .timeline-marker {
+    box-shadow: 0 0 0 5px rgba(35, 123, 82, 0.12);
+}
+
+.timeline-content h3 {
+    margin: 4px 0 6px;
+    font-size: 16px;
+}
+
+.timeline-content p {
+    margin: 0;
+    color: var(--color-muted, #6b756e);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.timeline-current-label {
+    display: inline-block;
+    margin-top: 8px;
+    color: var(--color-primary, #237b52);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.timeline-reopened {
+    padding: 12px;
+    border-radius: 8px;
+    background: #fff5e8;
+    color: #925b16;
+    font-size: 14px;
+    margin-bottom: 20px;
+}
+
+@media (max-width: 600px) {
+    .timeline-step {
+        gap: 12px;
+    }
+}
+
+/* ==========================================
+   COMPLAINT DETAIL PAGE ENHANCEMENTS
+========================================== */
+
+.details-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.details-title-row h1 {
+    margin-top: 0;
+    flex: 1;
+}
+
+.details-message,
+.details-empty,
+.details-secondary {
+    color: var(--color-muted, #6b756e);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.details-secondary {
+    margin-top: 5px;
+    font-size: 13px;
+}
+
+/* ==========================================
+   SUBMITTED IMAGES
+========================================== */
+
+.details-images-section > h2 {
+    margin-bottom: 20px;
+}
+
+.details-images-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.details-image-link {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #f1f3f1;
+    text-decoration: none;
+}
+
+.details-image-link img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    transition: transform 0.25s ease;
+}
+
+.details-image-link:hover img {
+    transform: scale(1.04);
+}
+
+.details-image-link span {
+    display: block;
+    padding: 10px 12px;
+    color: var(--color-primary, #237b52);
+    background: white;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* ==========================================
+   ADMIN REVIEW SECTION
+========================================== */
+
+.details-admin-review > h2 {
+    margin-bottom: 12px;
+}
+
+.details-admin-review > p {
+    color: var(--color-muted, #6b756e);
+    line-height: 1.6;
+}
+
+.details-review-button {
+    margin-top: 16px;
+    padding: 11px 18px;
+    border: none;
+    border-radius: 7px;
+    background: var(--color-primary, #237b52);
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.details-review-button:hover:not(:disabled) {
+    background: var(--color-primary-hover, #1b6442);
+}
+
+.details-review-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.details-success {
+    margin-top: 14px;
+    color: var(--color-primary, #237b52);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* ==========================================
+   RESPONSIVE LAYOUT
+========================================== */
+
+@media (max-width: 600px) {
+    .details-title-row {
+        flex-direction: column;
+    }
+
+    .details-images-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .details-image-link img {
+        height: 220px;
+    }
+}

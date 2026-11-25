@@ -1,0 +1,155 @@
+
+.new-complaint-page {
+    min-height: 100vh;
+    background: #f7f8f5;
+    color: #17231d;
+    font-family: Arial, sans-serif;
+    padding-bottom: 48px;
+}
+
+.new-complaint-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 24px 6%;
+    background: #fff;
+    border-bottom: 1px solid #e5eae5;
+}
+
+.new-complaint-brand {
+    color: #17231d;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    text-decoration: none;
+}
+
+.new-complaint-brand span {
+    color: #27845b;
+}
+
+.back-link {
+    color: #237b52;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.new-complaint-card {
+    width: calc(100% - 40px);
+    max-width: 680px;
+    margin: 48px auto;
+    padding: 36px;
+    box-sizing: border-box;
+    background: #fff;
+    border: 1px solid #e5eae5;
+    border-radius: 16px;
+    box-shadow: 0 16px 45px rgba(23, 35, 29, 0.05);
+}
+
+.form-eyebrow {
+    color: #237b52;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.new-complaint-card h1 {
+    margin: 12px 0;
+    color: #17231d;
+    font-size: 34px;
+    letter-spacing: -1px;
+}
+
+.form-description {
+    margin-bottom: 28px;
+    color: #6b756e;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+.new-complaint-card form {
+    display: flex;
+    flex-direction: column;
+}
+
+.new-complaint-card label {
+    margin: 18px 0 8px;
+    color: #17231d;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.new-complaint-card input,
+.new-complaint-card select,
+.new-complaint-card textarea {
+    width: 100%;
+    padding: 13px 14px;
+    box-sizing: border-box;
+    border: 1px solid #d9e0da;
+    border-radius: 8px;
+    background: #fff;
+    color: #17231d;
+    font: inherit;
+    font-size: 14px;
+}
+
+.new-complaint-card textarea {
+    resize: vertical;
+    min-height: 120px;
+    line-height: 1.6;
+}
+
+.new-complaint-card input:focus,
+.new-complaint-card select:focus,
+.new-complaint-card textarea:focus {
+    outline: 2px solid #27845b;
+    outline-offset: 1px;
+    border-color: transparent;
+}
+
+.new-complaint-card button {
+    margin-top: 28px;
+    padding: 15px;
+    border: none;
+    border-radius: 8px;
+    background: #237b52;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.new-complaint-card button:hover:not(:disabled) {
+    background: #1b6442;
+}
+
+.new-complaint-card button:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.form-error {
+    padding: 12px;
+    border-radius: 8px;
+    background: #fff0ef;
+    color: #b42318;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+@media (max-width: 520px) {
+    .new-complaint-header {
+        padding: 20px;
+        gap: 16px;
+    }
+
+    .new-complaint-card {
+        margin: 24px auto;
+        padding: 24px 20px;
+    }
+
+    .new-complaint-card h1 {
+        font-size: 28px;
+    }
+}
