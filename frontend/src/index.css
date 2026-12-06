@@ -1,86 +1,58 @@
 
-:root {
-    font-family: Arial, Helvetica, sans-serif;
-    color: #17231d;
-    background: #f7f8f5;
-    font-synthesis: none;
-    text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 
-    --color-text: #17231d;
-    --color-muted: #6b756e;
-    --color-primary: #237b52;
-    --color-primary-hover: #1b6442;
-    --color-background: #f7f8f5;
-    --color-surface: #ffffff;
-    --color-border: #e5eae5;
+@import "tailwindcss";
+
+@theme {
+  --color-civic-green: #173D32;
+  --color-civic-green-light: #285747;
+  --color-civic-ivory: #F5F3EC;
+  --color-civic-paper: #FFFEFA;
+  --color-civic-lime: #C6F36A;
+  --color-civic-muted: #7C877F;
+  --color-civic-border: #E5E4DA;
+
+  --font-display: "Space Grotesk", sans-serif;
+  --font-body: "DM Sans", sans-serif;
+}
+
+:root {
+  font-family: "DM Sans", sans-serif;
+  color: #173D32;
+  background: #F5F3EC;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 * {
-    box-sizing: border-box;
-}
-
-html {
-    min-width: 320px;
-    min-height: 100%;
+  box-sizing: border-box;
 }
 
 body {
-    margin: 0;
-    min-width: 320px;
-    min-height: 100vh;
-}
-
-#root {
-    width: 100%;
-    min-height: 100vh;
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
 }
 
 button,
 input,
 textarea,
 select {
-    font: inherit;
+  font: inherit;
 }
 
-button,
+button {
+  cursor: pointer;
+}
+
 a {
-    -webkit-tap-highlight-color: transparent;
+  color: inherit;
+  text-decoration: none;
 }
 
-a {
-    color: inherit;
-}
-
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 3px;
-}
-
-img {
-    display: block;
-    max-width: 100%;
-}
-
-h1,
-h2,
-h3,
-p {
-    overflow-wrap: anywhere;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-        scroll-behavior: auto !important;
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-    }
+::selection {
+  background: #C6F36A;
+  color: #173D32;
 }

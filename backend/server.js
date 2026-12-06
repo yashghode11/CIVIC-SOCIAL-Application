@@ -14,14 +14,13 @@ const userRoutes = require("./routes/userRoutes.js");
 
 const app = express();
 
-// Connect to MongoDB
-connectDB();
-
 // Configure application middleware
-app.use(cors({
-    origin: "http://localhost:5173",
-    credentials: true,
-}));
+app.use(
+    cors({
+        origin: process.env.FRONTEND_URL || "http://localhost:5173",
+        credentials: true,
+    })
+);
 
 app.use(express.json());
 app.use(cookieParser());
@@ -33,12 +32,23 @@ app.use("/api/users", userRoutes);
 
 // Health-check route
 app.get("/", (req, res) => {
-    res.send("Civic Social API is running");
+    res.status(200).send("Civic Social API is running");
 });
 
-// Start the backend server
-const PORT = process.env.PORT || 3000;
+// Start the server only after MongoDB connects successfully
+const startServer = async () => {
+    try {
+        await connectDB();
 
-app.listen(PORT, () => {
-    console.log(`Backend server is running on port ${PORT}`);
-});
+        const PORT = process.env.PORT || 3000;
+
+        app.listen(PORT, () => {
+            console.log(`Backend server is running on port ${PORT}`);
+        });
+    } catch (error) {
+        console.error("Failed to start the server:", error.message);
+        process.exit(1);
+    }
+};
+
+startServer();

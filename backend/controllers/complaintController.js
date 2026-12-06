@@ -25,6 +25,16 @@ const registerComplaint = async (req, res) => {
 
         const files = req.files || [];
 
+        console.log("Received image files:", files.length);
+console.log(
+    "Received file details:",
+    files.map((file) => ({
+        name: file.originalname,
+        size: file.size,
+        mimetype: file.mimetype,
+    }))
+);
+
         // Upload all selected images to Cloudinary.
         const uploadResults = await Promise.allSettled(
             files.map((file) => uploadImage(file.buffer))
@@ -36,6 +46,8 @@ const registerComplaint = async (req, res) => {
                 uploadedImages.push(result.value);
             }
         });
+        console.log("Cloudinary upload results:", uploadResults);
+console.log("Images prepared for MongoDB:", uploadedImages);
 
         // If any upload failed, remove successful uploads.
         const uploadFailed = uploadResults.some(
@@ -91,6 +103,105 @@ console.error(
 
         return res.status(500).json({
             message: "Unable to register complaint.",
+        });
+    }
+};
+
+// Add additional images to an existing complaint.
+const addComplaintImages = async (req, res) => {
+    const uploadedImages = [];
+
+    try {
+        // 1. Find the complaint.
+        const complaint = await Complaint.findById(req.params.id);
+
+        if (!complaint) {
+            return res.status(404).json({
+                message: "Complaint not found.",
+            });
+        }
+
+        // 2. Verify that the logged-in user is the complaint owner.
+        if (String(complaint.reportedBy) !== String(req.user.userId)) {
+            return res.status(403).json({
+                message: "You can only add images to your own complaints.",
+            });
+        }
+
+        // 3. Check whether images were selected.
+        const files = req.files || [];
+
+        if (files.length === 0) {
+            return res.status(400).json({
+                message: "Please select at least one image.",
+            });
+        }
+
+        // 4. Enforce a maximum of 5 images per complaint.
+        const existingImages = complaint.images || [];
+
+        if (existingImages.length + files.length > 5) {
+            return res.status(400).json({
+                message: `You can add only ${5 - existingImages.length} more image(s).`,
+            });
+        }
+
+        // 5. Upload the new images to Cloudinary.
+        const uploadResults = await Promise.allSettled(
+            files.map((file) => uploadImage(file.buffer))
+        );
+
+        uploadResults.forEach((result) => {
+            if (result.status === "fulfilled") {
+                uploadedImages.push(result.value);
+            }
+        });
+
+        // 6. If any upload fails, clean up successful uploads.
+        const failedUpload = uploadResults.find(
+            (result) => result.status === "rejected"
+        );
+
+        if (failedUpload) {
+            console.error("Additional image upload failed:", failedUpload.reason);
+
+            await Promise.allSettled(
+                uploadedImages.map((image) => deleteImage(image.publicId))
+            );
+
+            return res.status(502).json({
+                message: "Unable to upload images. Please try again.",
+            });
+        }
+
+        // 7. Append new image URLs without removing existing images.
+        complaint.images.push(
+            ...uploadedImages.map((image) => image.url)
+        );
+
+        await complaint.save();
+
+        return res.status(200).json({
+            message: "Additional images uploaded successfully.",
+            complaint,
+        });
+
+    } catch (err) {
+        // Clean up uploaded images if saving fails.
+        await Promise.allSettled(
+            uploadedImages.map((image) => deleteImage(image.publicId))
+        );
+
+        console.error("Add complaint images error:", err);
+
+        if (err.name === "CastError") {
+            return res.status(400).json({
+                message: "Invalid complaint ID.",
+            });
+        }
+
+        return res.status(500).json({
+            message: "Unable to add complaint images.",
         });
     }
 };
@@ -192,201 +303,246 @@ const getComplaint = async (req, res) => {
 
 
 // 4. Update complaint status according to user role
-const updateComplaintStatus = async (req, res) => {
-    const allowedStatuses = [
-        "REPORTED",
-        "UNDER_REVIEW",
-        "ASSIGNED",
-        "IN_PROGRESS",
-        "RESOLVED",
-        "VERIFIED",
-        "REOPENED"
-    ];
 
+const updateComplaintStatus = async (req, res) => {
     const allowedTransitions = {
         ADMIN: {
             REPORTED: ["UNDER_REVIEW"],
-            REOPENED: ["UNDER_REVIEW"]
+            REOPENED: ["UNDER_REVIEW"],
         },
 
         WORKER: {
             ASSIGNED: ["IN_PROGRESS"],
-            IN_PROGRESS: ["RESOLVED"]
+            IN_PROGRESS: ["RESOLVED"],
         },
 
         CITIZEN: {
-            RESOLVED: ["VERIFIED", "REOPENED"]
-        }
+            RESOLVED: ["VERIFIED", "REOPENED"],
+        },
     };
 
     try {
         const { status } = req.body;
 
+        const allowedStatuses = [
+            "REPORTED",
+            "UNDER_REVIEW",
+            "ASSIGNED",
+            "IN_PROGRESS",
+            "RESOLVED",
+            "VERIFIED",
+            "REOPENED",
+        ];
+
         if (!status || !allowedStatuses.includes(status)) {
             return res.status(400).json({
-                message: "Invalid complaint status"
+                message: "Invalid complaint status.",
             });
         }
 
-        const existingUser = await User.findById(req.user.userId);
+        // Get the current authenticated user.
+        const existingUser = await User.findById(req.user.userId)
+            .select("_id role");
 
         if (!existingUser) {
             return res.status(401).json({
-                message: "User not found. Please login again"
+                message: "User not found. Please login again.",
             });
         }
 
-        const complaint = await Complaint.findById(req.params.id);
+        // Validate complaint ID.
+        if (!/^[a-fA-F0-9]{24}$/.test(req.params.id)) {
+            return res.status(400).json({
+                message: "Invalid complaint ID.",
+            });
+        }
+
+        // Build the authorization conditions.
+        const query = {
+            _id: req.params.id,
+        };
+
+        if (existingUser.role === "CITIZEN") {
+            query.reportedBy = existingUser._id;
+        } else if (existingUser.role === "WORKER") {
+            query.assignedTo = existingUser._id;
+        } else if (existingUser.role !== "ADMIN") {
+            return res.status(403).json({
+                message: "You do not have permission to update complaints.",
+            });
+        }
+
+        // Retrieve the complaint's current status.
+        const complaint = await Complaint.findOne(query)
+            .select("status");
 
         if (!complaint) {
-            return res.status(404).json({
-                message: "Complaint not found"
+            const exists = await Complaint.exists({
+                _id: req.params.id,
             });
-        }
 
-        // Citizens can update only their own complaints.
-        if (
-            existingUser.role === "CITIZEN" &&
-            String(complaint.reportedBy) !== String(existingUser._id)
-        ) {
-            return res.status(403).json({
-                message: "You can only update your own complaints"
-            });
-        }
+            if (!exists) {
+                return res.status(404).json({
+                    message: "Complaint not found.",
+                });
+            }
 
-        // Workers can update only complaints assigned to them.
-        if (
-            existingUser.role === "WORKER" &&
-            String(complaint.assignedTo) !== String(existingUser._id)
-        ) {
             return res.status(403).json({
-                message: "You can only update complaints assigned to you"
+                message: "You do not have permission to update this complaint.",
             });
         }
 
         const currentStatus = complaint.status;
         const userRole = existingUser.role;
 
+        // Check whether the requested transition is allowed.
         const allowedNextStatuses =
             allowedTransitions[userRole]?.[currentStatus] || [];
 
         if (!allowedNextStatuses.includes(status)) {
             return res.status(400).json({
-                message: `Cannot change status from ${currentStatus} to ${status} as ${userRole}`
+                message: `Cannot change status from ${currentStatus} to ${status} as ${userRole}.`,
             });
         }
 
-        // If the citizen reopens the issue, the old assignment
-        // is cleared so the admin can assign it again.
-        if (userRole === "CITIZEN" && status === "REOPENED") {
-            complaint.assignedTo = null;
+        // Atomically update only if the complaint still has
+        // the expected previous status and belongs to this user.
+        const updatedComplaint = await Complaint.findOneAndUpdate(
+            {
+                ...query,
+                status: currentStatus,
+            },
+            {
+                $set: {
+                    status,
+                    ...(userRole === "CITIZEN" && status === "REOPENED"
+                        ? { assignedTo: null }
+                        : {}),
+                },
+            },
+            {
+                new: true,
+                runValidators: true,
+            }
+        );
+
+        if (!updatedComplaint) {
+            return res.status(409).json({
+                message: "Complaint was updated by another request. Please refresh and try again.",
+            });
         }
 
-        complaint.status = status;
-
-        await complaint.save();
-
         return res.status(200).json({
-            message: "Complaint status updated successfully",
-            complaint
+            message: "Complaint status updated successfully.",
+            complaint: updatedComplaint,
         });
+
     } catch (err) {
+        console.error("Update complaint status error:", err);
+
         if (err.name === "CastError") {
             return res.status(400).json({
-                message: "Invalid complaint ID"
+                message: "Invalid complaint ID.",
             });
         }
 
         return res.status(500).json({
-            message: "Something went wrong"
+            message: "Unable to update complaint status.",
         });
     }
 };
 
+
 // 5. Assign a complaint to a worker (admin only)
+
 const assignComplaint = async (req, res) => {
     try {
         const { workerId } = req.body;
 
-        const existingUser = await User.findById(req.user.userId);
-
-        if (!existingUser) {
-            return res.status(401).json({
-                message: "User not found. Please login again"
-            });
-        }
-
-        if (existingUser.role !== "ADMIN") {
-            return res.status(403).json({
-                message: "Only admins can assign complaints to workers"
-            });
-        }
-
+        // Validate worker ID.
         if (!workerId) {
             return res.status(400).json({
-                message: "Please provide workerId to assign complaint"
+                message: "Please provide workerId.",
             });
         }
 
-        // Validate workerId before querying MongoDB.
         if (!/^[a-fA-F0-9]{24}$/.test(workerId)) {
             return res.status(400).json({
-                message: "Invalid worker ID"
+                message: "Invalid worker ID.",
             });
         }
 
-        const complaint = await Complaint.findById(req.params.id);
+        // Verify that the selected user is a worker.
+        const worker = await User.findOne({
+            _id: workerId,
+            role: "WORKER",
+        }).select("_id name email");
+
+        if (!worker) {
+            return res.status(404).json({
+                message: "Worker not found. Please select a valid worker.",
+            });
+        }
+
+        // Atomically assign or reassign the complaint.
+        // Only eligible complaint statuses can be updated.
+        const complaint = await Complaint.findOneAndUpdate(
+            {
+                _id: req.params.id,
+                status: {
+                    $in: ["UNDER_REVIEW", "REOPENED", "ASSIGNED"],
+                },
+            },
+            {
+                $set: {
+                    assignedTo: worker._id,
+                    status: "ASSIGNED",
+                },
+            },
+            {
+                new: true,
+                runValidators: true,
+            }
+        )
+            .populate("reportedBy", "name email")
+            .populate("assignedTo", "name email");
 
         if (!complaint) {
-            return res.status(404).json({
-                message: "Complaint not found"
+            const existingComplaint = await Complaint.findById(
+                req.params.id
+            );
+
+            if (!existingComplaint) {
+                return res.status(404).json({
+                    message: "Complaint not found.",
+                });
+            }
+
+            return res.status(409).json({
+                message: `Complaint cannot be assigned or reassigned because its current status is ${existingComplaint.status}.`,
             });
         }
-
-        if (complaint.assignedTo) {
-            return res.status(400).json({
-                message: "Complaint is already assigned to a worker"
-            });
-        }
-
-        if (
-            complaint.status !== "UNDER_REVIEW" &&
-            complaint.status !== "REOPENED"
-        ) {
-            return res.status(400).json({
-                message: "Complaint must be in UNDER_REVIEW or REOPENED status to be assigned"
-            });
-        }
-
-        const worker = await User.findById(workerId);
-
-        if (!worker || worker.role !== "WORKER") {
-            return res.status(404).json({
-                message: "Worker not found. Please provide a valid worker"
-            });
-        }
-
-        complaint.assignedTo = worker._id;
-        complaint.status = "ASSIGNED";
-
-        await complaint.save();
 
         return res.status(200).json({
-            message: "Complaint assigned successfully",
-            complaint
+            message: "Complaint assigned or reassigned successfully.",
+            complaint,
         });
+
     } catch (err) {
+        console.error("Assign complaint error:", err);
+
         if (err.name === "CastError") {
             return res.status(400).json({
-                message: "Invalid ID"
+                message: "Invalid complaint ID.",
             });
         }
 
         return res.status(500).json({
-            message: "Something went wrong"
+            message: "Unable to assign complaint. Please try again.",
         });
     }
 };
+
 
 // 6. Get complaints assigned to the logged-in worker
 const getAssignedComplaints = async (req, res) => {
@@ -424,44 +580,280 @@ const getAssignedComplaints = async (req, res) => {
 };
 
 // 7. Get all complaints (admin only)
+
 const getAllComplaints = async (req, res) => {
     try {
-        const existingUser = await User.findById(req.user.userId);
+        const {
+            page = "1",
+            limit = "10",
+            search = "",
+            status,
+            category,
+            priority,
+            sort = "newest",
+        } = req.query;
 
-        if (!existingUser) {
-            return res.status(401).json({
-                message: "User not found. Please login again"
+        // Validate pagination parameters.
+        if (
+            !/^[1-9]\d*$/.test(String(page)) ||
+            !/^[1-9]\d*$/.test(String(limit))
+        ) {
+            return res.status(400).json({
+                message: "Page and limit must be positive integers.",
             });
         }
 
-        if (existingUser.role !== "ADMIN") {
-            return res.status(403).json({
-                message: "Only admins can view all complaints"
+        const currentPage = Number(page);
+        const pageSize = Number(limit);
+
+        if (
+            !Number.isSafeInteger(currentPage) ||
+            !Number.isSafeInteger(pageSize) ||
+            pageSize > 50
+        ) {
+            return res.status(400).json({
+                message: "Invalid pagination values. Maximum limit is 50.",
             });
         }
 
-        const complaints = await Complaint.find()
-            .populate("reportedBy", "name email")
-            .populate("assignedTo", "name email")
-            .sort({ createdAt: -1 });
+        // Validate search input.
+        const searchText = String(search).trim();
+
+        if (searchText.length > 100) {
+            return res.status(400).json({
+                message: "Search cannot exceed 100 characters.",
+            });
+        }
+
+        // Validate filters against Complaint model enums.
+        const allowedStatuses = [
+            "REPORTED",
+            "UNDER_REVIEW",
+            "ASSIGNED",
+            "IN_PROGRESS",
+            "RESOLVED",
+            "VERIFIED",
+            "REOPENED",
+        ];
+
+        const allowedCategories = [
+            "ROAD",
+            "ELECTRICITY",
+            "GARBAGE",
+            "STREETLIGHT",
+            "WATER",
+            "DRAINAGE",
+            "TRAFFIC",
+            "PUBLIC_PROPERTY",
+            "ENVIRONMENT",
+            "SANITATION",
+            "OTHER",
+        ];
+
+        const allowedPriorities = [
+            "LOW",
+            "MEDIUM",
+            "HIGH",
+            "CRITICAL",
+        ];
+
+        if (status && !allowedStatuses.includes(status)) {
+            return res.status(400).json({
+                message: "Invalid status filter.",
+            });
+        }
+
+        if (category && !allowedCategories.includes(category)) {
+            return res.status(400).json({
+                message: "Invalid category filter.",
+            });
+        }
+
+        if (priority && !allowedPriorities.includes(priority)) {
+            return res.status(400).json({
+                message: "Invalid priority filter.",
+            });
+        }
+
+        if (!["newest", "oldest"].includes(sort)) {
+            return res.status(400).json({
+                message: "Sort must be either newest or oldest.",
+            });
+        }
+
+        // Build the database query.
+        const filter = {};
+
+        if (status) {
+            filter.status = status;
+        }
+
+        if (category) {
+            filter.category = category;
+        }
+
+        if (priority) {
+            filter.priority = priority;
+        }
+
+        // Escape special regex characters in user search input.
+        if (searchText) {
+            const escapedSearch = searchText.replace(
+                /[.*+?^${}()|[\]\\]/g,
+                "\\$&"
+            );
+
+            const searchRegex = new RegExp(escapedSearch, "i");
+
+            filter.$or = [
+                { title: searchRegex },
+                { description: searchRegex },
+                { location: searchRegex },
+            ];
+        }
+
+        // Calculate pagination.
+        const skip = (currentPage - 1) * pageSize;
+
+        const sortOrder = sort === "oldest" ? 1 : -1;
+
+        // Fetch complaints and total count simultaneously.
+        const [complaints, totalComplaints] = await Promise.all([
+            Complaint.find(filter)
+                .populate("reportedBy", "name email")
+                .populate("assignedTo", "name email")
+                .sort({ createdAt: sortOrder, _id: sortOrder })
+                .skip(skip)
+                .limit(pageSize)
+                .lean(),
+
+            Complaint.countDocuments(filter),
+        ]);
+
+        const totalPages = Math.ceil(totalComplaints / pageSize);
 
         return res.status(200).json({
-            message: "All complaints retrieved successfully",
-            complaints
+            message: "Complaints retrieved successfully.",
+
+            complaints,
+
+            pagination: {
+                currentPage,
+                pageSize,
+                totalComplaints,
+                totalPages,
+                hasNextPage: currentPage < totalPages,
+                hasPreviousPage: currentPage > 1 && totalPages > 0,
+            },
         });
+
     } catch (err) {
+        console.error("Get all complaints error:", err);
+
         return res.status(500).json({
-            message: "Something went wrong"
+            message: "Unable to retrieve complaints.",
+        });
+    }
+};
+
+// 8. Get global dashboard statistics (admin only)
+
+const getDashboardStats = async (req, res) => {
+    try {
+        const result = await Complaint.aggregate([
+            {
+                $group: {
+                    _id: null,
+
+                    total: {
+                        $sum: 1,
+                    },
+
+                    reported: {
+                        $sum: {
+                            $cond: [
+                                { $eq: ["$status", "REPORTED"] },
+                                1,
+                                0,
+                            ],
+                        },
+                    },
+
+                    inProgress: {
+                        $sum: {
+                            $cond: [
+                                {
+                                    $in: [
+                                        "$status",
+                                        ["ASSIGNED", "IN_PROGRESS"],
+                                    ],
+                                },
+                                1,
+                                0,
+                            ],
+                        },
+                    },
+
+                    resolved: {
+                        $sum: {
+                            $cond: [
+                                {
+                                    $in: [
+                                        "$status",
+                                        ["RESOLVED", "VERIFIED"],
+                                    ],
+                                },
+                                1,
+                                0,
+                            ],
+                        },
+                    },
+
+                    verified: {
+                        $sum: {
+                            $cond: [
+                                { $eq: ["$status", "VERIFIED"] },
+                                1,
+                                0,
+                            ],
+                        },
+                    },
+                },
+            },
+        ]);
+
+        const stats = result[0] || {
+            total: 0,
+            reported: 0,
+            inProgress: 0,
+            resolved: 0,
+            verified: 0,
+        };
+
+        delete stats._id;
+
+        return res.status(200).json({
+            message: "Dashboard statistics retrieved successfully.",
+            stats,
+        });
+
+    } catch (err) {
+        console.error("Dashboard statistics error:", err);
+
+        return res.status(500).json({
+            message: "Unable to retrieve dashboard statistics.",
         });
     }
 };
 
 module.exports = {
     registerComplaint,
+     addComplaintImages, 
     getMyComplaints,
     getComplaint,
     updateComplaintStatus,
     assignComplaint,
     getAssignedComplaints,
-    getAllComplaints
+    getAllComplaints,
+    getDashboardStats
 };

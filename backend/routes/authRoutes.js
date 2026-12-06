@@ -1,16 +1,24 @@
-const express=require("express");
+
+const express = require("express");
 const router = express.Router();
-const {registerUser,loginUser}=require("../controllers/authController.js");
-const {authMiddleware} = require("../middleware/authMiddleware");
 
-router.post("/register",registerUser);
-router.post("/login",loginUser);
+const {
+    registerUser,
+    loginUser,
+    getCurrentUser,
+    logoutUser,
+} = require("../controllers/authController.js");
 
-router.get("/protected", authMiddleware, (req, res) => {
-    res.status(200).json({
-        message: "You are authenticated",
-        user: req.user
-    });
-    });
+const {
+    authMiddleware,
+} = require("../middleware/authMiddleware.js");
+
+router.post("/register", registerUser);
+
+router.post("/login", loginUser);
+
+router.get("/me", authMiddleware, getCurrentUser);
+
+router.post("/logout", logoutUser);
 
 module.exports = router;

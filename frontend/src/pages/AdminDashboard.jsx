@@ -1,668 +1,964 @@
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import api from "../services/api";
 import "./AdminDashboard.css";
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+} from "react";
+
+import { Link } from "react-router-dom";
+
+import {
+    RefreshCw,
+    Search,
+    MapPin,
+    FileText,
+    ArrowUpRight,
+    Users,
+    Clock3,
+    CheckCircle2,
+    AlertCircle,
+    X,
+} from "lucide-react";
+
+import api from "../services/api";
 
 // ==========================================
 // CONFIGURATION
 // ==========================================
 
-// Maximum complaints displayed on one page.
 const PAGE_SIZE = 10;
 
-// Numeric ranking for priority-based sorting.
 const PRIORITY_ORDER = {
-  CRITICAL: 4,
-  HIGH: 3,
-  MEDIUM: 2,
-  LOW: 1,
+    CRITICAL: 4,
+    HIGH: 3,
+    MEDIUM: 2,
+    LOW: 1,
 };
 
-function AdminDashboard() {
-  // ==========================================
-  // 1. DASHBOARD STATE
-  // ==========================================
+const STATUS_OPTIONS = [
+    "ALL",
+    "REPORTED",
+    "UNDER_REVIEW",
+    "ASSIGNED",
+    "IN_PROGRESS",
+    "RESOLVED",
+    "VERIFIED",
+    "REOPENED",
+];
 
-  const [complaints, setComplaints] = useState([]);
-  const [workers, setWorkers] = useState([]);
+const CATEGORY_OPTIONS = [
+    "ROAD",
+    "ELECTRICITY",
+    "GARBAGE",
+    "STREETLIGHT",
+    "WATER",
+    "DRAINAGE",
+    "TRAFFIC",
+    "PUBLIC_PROPERTY",
+    "ENVIRONMENT",
+    "SANITATION",
+    "OTHER",
+];
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+// ==========================================
+// HELPER FUNCTIONS
+// ==========================================
 
-  // Worker assignment state.
-  const [selectedWorkers, setSelectedWorkers] = useState({});
-  const [assigningId, setAssigningId] = useState("");
-  const [assignError, setAssignError] = useState("");
-  const [assignSuccess, setAssignSuccess] = useState("");
+const formatStatus = (status) => {
+    return status?.replaceAll("_", " ") || "UNKNOWN";
+};
 
-  // Search and filter state.
-  const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [categoryFilter, setCategoryFilter] = useState("ALL");
+const formatDate = (date) => {
+    if (!date) return "Date unavailable";
 
-  // Sorting and pagination state.
-  const [sortBy, setSortBy] = useState("NEWEST");
-  const [currentPage, setCurrentPage] = useState(1);
-
-  // ==========================================
-  // 2. FETCH DASHBOARD DATA
-  // Fetch complaints and workers simultaneously.
-  // ==========================================
-
-  const fetchDashboardData = useCallback(async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const [complaintsResponse, workersResponse] = await Promise.all([
-        api.get("/complaints/all"),
-        api.get("/users/workers"),
-      ]);
-
-      setComplaints(complaintsResponse.data.complaints || []);
-      setWorkers(workersResponse.data.workers || []);
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Unable to load dashboard data."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchDashboardData();
-  }, [fetchDashboardData]);
-
-  // ==========================================
-  // 3. WORKER SELECTION
-  // Keep the selected worker ID for each complaint.
-  // ==========================================
-
-  const handleWorkerChange = (complaintId, workerId) => {
-    setSelectedWorkers((previous) => ({
-      ...previous,
-      [complaintId]: workerId,
-    }));
-
-    setAssignError("");
-    setAssignSuccess("");
-  };
-
-  // ==========================================
-  // 4. ASSIGN WORKER
-  // Update local complaint state after a successful
-  // API request instead of fetching everything again.
-  // ==========================================
-
-  const handleAssignWorker = async (complaintId) => {
-    const workerId = selectedWorkers[complaintId];
-
-    if (!workerId) {
-      setAssignError("Please select a worker first.");
-      setAssignSuccess("");
-      return;
-    }
-
-    setAssigningId(complaintId);
-    setAssignError("");
-    setAssignSuccess("");
-
-    try {
-      await api.patch(`/complaints/${complaintId}/assign`, {
-        workerId,
-      });
-
-      // Find the worker to display their name immediately.
-      const assignedWorker = workers.find(
-        (worker) => worker._id === workerId
-      );
-
-      // Update only the complaint that was assigned.
-      setComplaints((previous) =>
-        previous.map((complaint) =>
-          complaint._id === complaintId
-            ? {
-                ...complaint,
-                status: "ASSIGNED",
-                assignedTo: assignedWorker || {
-                  _id: workerId,
-                  name: "Assigned worker",
-                },
-              }
-            : complaint
-        )
-      );
-
-      // Clear the worker selection after assignment.
-      setSelectedWorkers((previous) => ({
-        ...previous,
-        [complaintId]: "",
-      }));
-
-      setAssignSuccess("Worker assigned successfully.");
-    } catch (err) {
-      setAssignError(
-        err.response?.data?.message ||
-          "Unable to assign the worker."
-      );
-    } finally {
-      setAssigningId("");
-    }
-  };
-
-  // ==========================================
-  // 5. DYNAMIC CATEGORY OPTIONS
-  // Build category options from the available data.
-  // ==========================================
-
-  const categories = useMemo(() => {
-    return [
-      ...new Set(
-        complaints
-          .map((complaint) => complaint.category)
-          .filter(Boolean)
-      ),
-    ].sort();
-  }, [complaints]);
-
-  // ==========================================
-  // 6. SEARCH AND FILTER COMPLAINTS
-  // Apply search, status and category filters together.
-  // ==========================================
-
-  const filteredComplaints = useMemo(() => {
-    const normalizedSearch = searchTerm.trim().toLowerCase();
-
-    return complaints.filter((complaint) => {
-      const matchesSearch =
-        !normalizedSearch ||
-        complaint.title?.toLowerCase().includes(normalizedSearch) ||
-        complaint.location?.toLowerCase().includes(normalizedSearch);
-
-      const matchesStatus =
-        statusFilter === "ALL" ||
-        complaint.status?.toUpperCase() === statusFilter;
-
-      const matchesCategory =
-        categoryFilter === "ALL" ||
-        complaint.category === categoryFilter;
-
-      return matchesSearch && matchesStatus && matchesCategory;
+    return new Date(date).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
     });
-  }, [complaints, searchTerm, statusFilter, categoryFilter]);
+};
 
-  // ==========================================
-  // 7. SORT COMPLAINTS
-  // Sort a copy of the filtered list.
-  // This avoids modifying the original state array.
-  // ==========================================
+const getLocation = (location) => {
+    if (!location) return "Location unavailable";
 
-  const sortedComplaints = useMemo(() => {
-    const sorted = [...filteredComplaints];
+    if (typeof location === "string") {
+        return location;
+    }
 
-    switch (sortBy) {
-      case "OLDEST":
-        return sorted.sort(
-          (a, b) =>
-            new Date(a.createdAt).getTime() -
-            new Date(b.createdAt).getTime()
-        );
-
-      case "HIGHEST_PRIORITY":
-        return sorted.sort(
-          (a, b) =>
-            (PRIORITY_ORDER[b.priority] || 0) -
-            (PRIORITY_ORDER[a.priority] || 0)
-        );
-
-      case "LOWEST_PRIORITY":
-        return sorted.sort(
-          (a, b) =>
-            (PRIORITY_ORDER[a.priority] || 0) -
-            (PRIORITY_ORDER[b.priority] || 0)
-        );
-
-      case "NEWEST":
-      default:
-        return sorted.sort(
-          (a, b) =>
-            new Date(b.createdAt).getTime() -
-            new Date(a.createdAt).getTime()
+    if (typeof location === "object") {
+        return (
+            location.address ||
+            location.city ||
+            location.formattedAddress ||
+            "Location unavailable"
         );
     }
-  }, [filteredComplaints, sortBy]);
 
-  // ==========================================
-  // 8. PAGINATION CALCULATIONS
-  // Calculate total pages and visible complaints.
-  // ==========================================
+    return "Location unavailable";
+};
 
-  const totalPages = Math.ceil(
-    sortedComplaints.length / PAGE_SIZE
-  );
+// ==========================================
+// ADMIN DASHBOARD COMPONENT
+// ==========================================
 
-  // Keep the current page within valid boundaries.
-  const safeCurrentPage = Math.min(
-    Math.max(currentPage, 1),
-    Math.max(totalPages, 1)
-  );
+function AdminDashboard() {
+    // ==========================================
+    // 1. DASHBOARD STATE
+    // ==========================================
 
-  // Calculate which complaints belong to this page.
-  const paginatedComplaints = useMemo(() => {
-    const startIndex = (safeCurrentPage - 1) * PAGE_SIZE;
+    const [complaints, setComplaints] = useState([]);
+    const [workers, setWorkers] = useState([]);
 
-    return sortedComplaints.slice(
-      startIndex,
-      startIndex + PAGE_SIZE
+    const [stats, setStats] = useState({
+    total: 0,
+    reported: 0,
+    inProgress: 0,
+    resolved: 0,
+    verified: 0,
+});
+
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    const [pagination, setPagination] = useState({
+        currentPage: 1,
+        pageSize: PAGE_SIZE,
+        totalComplaints: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPreviousPage: false,
+    });
+
+    // Worker assignment state
+    const [selectedWorkers, setSelectedWorkers] = useState({});
+    const [assigningId, setAssigningId] = useState("");
+    const [assignError, setAssignError] = useState("");
+    const [assignSuccess, setAssignSuccess] = useState("");
+
+    // Search and filters
+    const [searchTerm, setSearchTerm] = useState("");
+    const [debouncedSearch, setDebouncedSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState("ALL");
+    const [categoryFilter, setCategoryFilter] = useState("ALL");
+
+    // Sorting and pagination
+    const [sortBy, setSortBy] = useState("NEWEST");
+    const [currentPage, setCurrentPage] = useState(1);
+
+    // ==========================================
+    // 2. DEBOUNCE SEARCH
+    // ==========================================
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearch(searchTerm.trim());
+        }, 350);
+
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
+
+    // ==========================================
+    // 3. FETCH WORKERS
+    // ==========================================
+
+    const fetchWorkers = useCallback(async () => {
+        try {
+            const response = await api.get("/users/workers");
+
+            setWorkers(response.data.workers || []);
+        } catch (err) {
+            console.error("Workers fetch error:", err);
+        }
+    }, []);
+
+    // ==========================================
+// FETCH GLOBAL DASHBOARD STATISTICS
+// ==========================================
+
+const fetchDashboardStats = useCallback(async () => {
+    try {
+        const response = await api.get("/complaints/stats");
+
+        setStats({
+            total: response.data.stats.total || 0,
+            reported: response.data.stats.reported || 0,
+            inProgress: response.data.stats.inProgress || 0,
+            resolved: response.data.stats.resolved || 0,
+            verified: response.data.stats.verified || 0,
+        });
+    } catch (err) {
+        console.error("Dashboard statistics error:", err);
+    }
+}, []);
+
+useEffect(() => {
+    fetchDashboardStats();
+}, [fetchDashboardStats]);
+
+    useEffect(() => {
+        fetchWorkers();
+    }, [fetchWorkers]);
+
+    // ==========================================
+    // 4. FETCH PAGINATED COMPLAINTS
+    // ==========================================
+
+    const fetchComplaints = useCallback(async () => {
+        try {
+            setLoading(true);
+            setError("");
+
+            const params = {
+                page: currentPage,
+                limit: PAGE_SIZE,
+                search: debouncedSearch,
+                sort:
+                    sortBy === "OLDEST"
+                        ? "oldest"
+                        : "newest",
+            };
+
+            if (statusFilter !== "ALL") {
+                params.status = statusFilter;
+            }
+
+            if (categoryFilter !== "ALL") {
+                params.category = categoryFilter;
+            }
+
+            const response = await api.get("/complaints/all", {
+                params,
+            });
+
+            setComplaints(response.data.complaints || []);
+
+            if (response.data.pagination) {
+                setPagination(response.data.pagination);
+            }
+        } catch (err) {
+            console.error("Complaints fetch error:", err);
+
+            setError(
+                err.response?.data?.message ||
+                "Unable to load complaints. Please try again."
+            );
+        } finally {
+            setLoading(false);
+        }
+    }, [
+        currentPage,
+        debouncedSearch,
+        statusFilter,
+        categoryFilter,
+        sortBy,
+    ]);
+
+    useEffect(() => {
+        fetchComplaints();
+    }, [fetchComplaints]);
+
+    // ==========================================
+    // 5. REFRESH DASHBOARD
+    // ==========================================
+
+    const fetchDashboardData = () => {
+    fetchWorkers();
+    fetchComplaints();
+    fetchDashboardStats();
+};
+
+    // ==========================================
+    // 6. WORKER SELECTION
+    // ==========================================
+
+    const handleWorkerChange = (complaintId, workerId) => {
+        setSelectedWorkers((previous) => ({
+            ...previous,
+            [complaintId]: workerId,
+        }));
+
+        setAssignError("");
+        setAssignSuccess("");
+    };
+
+    // ==========================================
+    // 7. ASSIGN WORKER
+    // ==========================================
+
+    const handleAssignWorker = async (complaintId) => {
+        const workerId = selectedWorkers[complaintId];
+
+        if (!workerId) {
+            setAssignError("Please select a worker first.");
+            setAssignSuccess("");
+            return;
+        }
+
+        try {
+            setAssigningId(complaintId);
+            setAssignError("");
+            setAssignSuccess("");
+
+            await api.patch(
+                `/complaints/${complaintId}/assign`,
+                { workerId }
+            );
+
+            setSelectedWorkers((previous) => ({
+                ...previous,
+                [complaintId]: "",
+            }));
+
+            setAssignSuccess("Worker assigned successfully.");
+
+            // Refresh the current server-side page.
+            await Promise.all([
+    fetchComplaints(),
+    fetchDashboardStats(),
+]);
+        } catch (err) {
+            console.error("Worker assignment error:", err);
+
+            setAssignError(
+                err.response?.data?.message ||
+                "Unable to assign the worker."
+            );
+        } finally {
+            setAssigningId("");
+        }
+    };
+
+    // ==========================================
+    // 8. RESET PAGE WHEN FILTERS CHANGE
+    // ==========================================
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [
+        debouncedSearch,
+        statusFilter,
+        categoryFilter,
+        sortBy,
+    ]);
+
+    // ==========================================
+    // 9. PRIORITY SORTING
+    // ==========================================
+
+    // Priority sorting is currently performed on the
+    // records returned for the current page only.
+    // Global priority sorting requires backend support.
+
+    const displayedComplaints = useMemo(() => {
+        const sorted = [...complaints];
+
+        if (sortBy === "HIGHEST_PRIORITY") {
+            sorted.sort(
+                (a, b) =>
+                    (PRIORITY_ORDER[b.priority?.toUpperCase()] || 0) -
+                    (PRIORITY_ORDER[a.priority?.toUpperCase()] || 0)
+            );
+        }
+
+        if (sortBy === "LOWEST_PRIORITY") {
+            sorted.sort(
+                (a, b) =>
+                    (PRIORITY_ORDER[a.priority?.toUpperCase()] || 0) -
+                    (PRIORITY_ORDER[b.priority?.toUpperCase()] || 0)
+            );
+        }
+
+        return sorted;
+    }, [complaints, sortBy]);
+
+    // ==========================================
+    // 10. PAGINATION
+    // ==========================================
+
+    const totalPages = pagination.totalPages || 0;
+    const safeCurrentPage = pagination.currentPage || currentPage;
+
+    const goToPreviousPage = () => {
+        if (pagination.hasPreviousPage) {
+            setCurrentPage((previous) => previous - 1);
+        }
+    };
+
+    const goToNextPage = () => {
+        if (pagination.hasNextPage) {
+            setCurrentPage((previous) => previous + 1);
+        }
+    };
+
+    const firstRecord =
+        pagination.totalComplaints === 0
+            ? 0
+            : (safeCurrentPage - 1) * PAGE_SIZE + 1;
+
+    const lastRecord = Math.min(
+        safeCurrentPage * PAGE_SIZE,
+        pagination.totalComplaints
     );
-  }, [sortedComplaints, safeCurrentPage]);
 
-  // Reset pagination whenever search, filters or sorting change.
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, statusFilter, categoryFilter, sortBy]);
+    // ==========================================
+   
 
-  // ==========================================
-  // 9. PAGINATION NAVIGATION
-  // ==========================================
+    // ==========================================
+    // 11. CLEAR FILTERS
+    // ==========================================
 
-  const goToPreviousPage = () => {
-    setCurrentPage((previous) => Math.max(previous - 1, 1));
-  };
+    const clearFilters = () => {
+        setSearchTerm("");
+        setDebouncedSearch("");
+        setStatusFilter("ALL");
+        setCategoryFilter("ALL");
+        setSortBy("NEWEST");
+        setCurrentPage(1);
+    };
 
-  const goToNextPage = () => {
-    setCurrentPage((previous) =>
-      Math.min(previous + 1, totalPages)
-    );
-  };
+    const hasActiveFilters =
+        searchTerm !== "" ||
+        statusFilter !== "ALL" ||
+        categoryFilter !== "ALL" ||
+        sortBy !== "NEWEST";
 
-  // ==========================================
-  // 10. DASHBOARD STATISTICS
-  // Calculate counts from all complaints,
-  // regardless of the active filters.
-  // ==========================================
+    // ==========================================
+    // 12. RENDER DASHBOARD
+    // ==========================================
 
-  const stats = useMemo(
-    () => ({
-      total: complaints.length,
+    return (
+        <main className="admin-dashboard">
 
-      reported: complaints.filter(
-        (complaint) =>
-          complaint.status?.toUpperCase() === "REPORTED"
-      ).length,
+            {/* Header */}
+            <header className="admin-header">
+                <Link to="/" className="admin-brand">
+                    CIVIC<span>.SOCIAL</span>
+                </Link>
 
-      inProgress: complaints.filter((complaint) =>
-        ["ASSIGNED", "IN_PROGRESS"].includes(
-          complaint.status?.toUpperCase()
-        )
-      ).length,
+                <div>
+                    <span className="admin-role">
+                        ADMINISTRATOR
+                    </span>
 
-      resolved: complaints.filter((complaint) =>
-        ["RESOLVED", "VERIFIED"].includes(
-          complaint.status?.toUpperCase()
-        )
-      ).length,
-    }),
-    [complaints]
-  );
+                    <button
+                        type="button"
+                        className="admin-refresh"
+                        onClick={fetchDashboardData}
+                        disabled={loading}
+                    >
+                        <RefreshCw
+                            size={14}
+                            className={loading ? "admin-spin" : ""}
+                        />
 
-  // ==========================================
-  // 11. CLEAR SEARCH, FILTERS AND SORTING
-  // Restore the default complaint list.
-  // ==========================================
-
-  const clearFilters = () => {
-    setSearchTerm("");
-    setStatusFilter("ALL");
-    setCategoryFilter("ALL");
-    setSortBy("NEWEST");
-    setCurrentPage(1);
-  };
-
-  const hasActiveFilters =
-    searchTerm !== "" ||
-    statusFilter !== "ALL" ||
-    categoryFilter !== "ALL" ||
-    sortBy !== "NEWEST";
-
-  // ==========================================
-  // 12. DASHBOARD UI
-  // ==========================================
-
-  return (
-    <main className="admin-dashboard">
-      {/* Dashboard header and refresh button */}
-      <header className="admin-header">
-        <Link to="/" className="admin-brand">
-          Civic<span>Social</span>
-        </Link>
-
-        <div>
-          <span className="admin-role">Administrator</span>
-
-          <button
-            type="button"
-            className="admin-refresh"
-            onClick={fetchDashboardData}
-            disabled={loading}
-          >
-            {loading ? "Loading..." : "Refresh"}
-          </button>
-        </div>
-      </header>
-
-      <section className="admin-content">
-        {/* Dashboard introduction */}
-        <div className="admin-heading">
-          <div>
-            <p className="admin-eyebrow">ADMINISTRATION</p>
-
-            <h1>Complaint Management</h1>
-
-            <p>
-              Review reported issues, assign workers, and monitor
-              resolution progress.
-            </p>
-          </div>
-        </div>
-
-        {/* Summary cards */}
-        <div className="admin-stats">
-          <article className="admin-stat">
-            <p>Total complaints</p>
-            <h2>{stats.total}</h2>
-          </article>
-
-          <article className="admin-stat">
-            <p>New reports</p>
-            <h2>{stats.reported}</h2>
-          </article>
-
-          <article className="admin-stat">
-            <p>In progress</p>
-            <h2>{stats.inProgress}</h2>
-          </article>
-
-          <article className="admin-stat">
-            <p>Resolved</p>
-            <h2>{stats.resolved}</h2>
-          </article>
-        </div>
-
-        {/* Worker assignment feedback */}
-        {assignError && (
-          <p className="admin-error" role="alert">
-            {assignError}
-          </p>
-        )}
-
-        {assignSuccess && (
-          <p className="admin-message" role="status">
-            {assignSuccess}
-          </p>
-        )}
-
-        {/* Complaint management section */}
-        <section className="admin-table-section">
-          <div className="admin-table-heading">
-            <h2>All complaints</h2>
-            <span>{filteredComplaints.length} matching</span>
-          </div>
-
-          {/* Search, filters and sorting */}
-          <div className="admin-filters">
-            <input
-              type="search"
-              placeholder="Search by issue or location..."
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              aria-label="Search complaints by title or location"
-            />
-
-            <select
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              aria-label="Filter complaints by status"
-            >
-              <option value="ALL">All statuses</option>
-              <option value="REPORTED">Reported</option>
-              <option value="UNDER_REVIEW">Under Review</option>
-              <option value="ASSIGNED">Assigned</option>
-              <option value="IN_PROGRESS">In Progress</option>
-              <option value="RESOLVED">Resolved</option>
-              <option value="VERIFIED">Verified</option>
-              <option value="REOPENED">Reopened</option>
-            </select>
-
-            <select
-              value={categoryFilter}
-              onChange={(event) => setCategoryFilter(event.target.value)}
-              aria-label="Filter complaints by category"
-            >
-              <option value="ALL">All categories</option>
-
-              {categories.map((category) => (
-                <option key={category} value={category}>
-                  {category.replaceAll("_", " ")}
-                </option>
-              ))}
-            </select>
-
-            {/* Sorting options */}
-            <select
-              value={sortBy}
-              onChange={(event) => setSortBy(event.target.value)}
-              aria-label="Sort complaints"
-            >
-              <option value="NEWEST">Newest first</option>
-              <option value="OLDEST">Oldest first</option>
-              <option value="HIGHEST_PRIORITY">Highest priority</option>
-              <option value="LOWEST_PRIORITY">Lowest priority</option>
-            </select>
-
-            <button
-              type="button"
-              className="admin-refresh"
-              onClick={clearFilters}
-              disabled={!hasActiveFilters}
-            >
-              Clear filters
-            </button>
-          </div>
-
-          {/* Loading, error and empty states */}
-          {loading ? (
-            <p className="admin-message">
-              Loading dashboard data...
-            </p>
-          ) : error ? (
-            <p className="admin-error" role="alert">
-              {error}
-            </p>
-          ) : filteredComplaints.length === 0 ? (
-            <p className="admin-message">
-              {complaints.length === 0
-                ? "No complaints have been reported yet."
-                : "No complaints match your search or filters."}
-            </p>
-          ) : (
-            <>
-              {/* Complaints table */}
-              <div className="admin-table-wrapper">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Issue</th>
-                      <th>Category</th>
-                      <th>Location</th>
-                      <th>Reported by</th>
-                      <th>Priority</th>
-                      <th>Status</th>
-                      <th>Assigned worker</th>
-                      <th>Details</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {paginatedComplaints.map((complaint) => {
-                      // Normalize status before comparing values.
-                      const normalizedStatus =
-                        complaint.status?.toUpperCase() || "";
-
-                      // Determine whether the admin can assign a worker.
-                      const canAssign =
-                        !complaint.assignedTo &&
-                        ["UNDER_REVIEW", "REOPENED"].includes(
-                          normalizedStatus
-                        );
-
-                      const assignedWorker = complaint.assignedTo;
-
-                      return (
-                        <tr key={complaint._id}>
-                          <td>
-                            <strong>{complaint.title}</strong>
-                          </td>
-
-                          <td>{complaint.category}</td>
-
-                          <td>{complaint.location}</td>
-
-                          <td>
-                            {complaint.reportedBy?.name || "Unknown"}
-                          </td>
-
-                          <td>
-                            {complaint.priority || "MEDIUM"}
-                          </td>
-
-                          {/* Display complaint status only */}
-                          <td>
-                            <span
-                              className={`admin-status status-${normalizedStatus.toLowerCase()}`}
-                            >
-                              {normalizedStatus.replaceAll("_", " ")}
-                            </span>
-                          </td>
-
-                          {/* Worker assignment */}
-                          <td>
-                            {assignedWorker ? (
-                              <span>
-                                {assignedWorker.name || "Worker assigned"}
-                              </span>
-                            ) : canAssign ? (
-                              <div className="admin-assignment">
-                                <select
-                                  value={
-                                    selectedWorkers[complaint._id] || ""
-                                  }
-                                  onChange={(event) =>
-                                    handleWorkerChange(
-                                      complaint._id,
-                                      event.target.value
-                                    )
-                                  }
-                                  disabled={
-                                    assigningId === complaint._id
-                                  }
-                                  aria-label={`Select worker for ${complaint.title}`}
-                                >
-                                  <option value="">Select worker</option>
-
-                                  {workers.map((worker) => (
-                                    <option
-                                      key={worker._id}
-                                      value={worker._id}
-                                    >
-                                      {worker.name}
-                                    </option>
-                                  ))}
-                                </select>
-
-                                <button
-                                  type="button"
-                                  className="admin-refresh"
-                                  onClick={() =>
-                                    handleAssignWorker(complaint._id)
-                                  }
-                                  disabled={
-                                    assigningId === complaint._id ||
-                                    workers.length === 0
-                                  }
-                                >
-                                  {assigningId === complaint._id
-                                    ? "Assigning..."
-                                    : "Assign"}
-                                </button>
-                              </div>
-                            ) : (
-                              <span>Not assigned</span>
-                            )}
-                          </td>
-
-                          {/* Open complete complaint details */}
-                          <td>
-                            <Link
-                              to={`/complaints/${complaint._id}`}
-                              state={{ from: "/admin" }}
-                              className="admin-view-link"
-                            >
-                              View
-                            </Link>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Pagination controls */}
-              <div className="admin-pagination">
-                <p>
-                  Showing{" "}
-                  {(safeCurrentPage - 1) * PAGE_SIZE + 1}
-                  {" – "}
-                  {Math.min(
-                    safeCurrentPage * PAGE_SIZE,
-                    sortedComplaints.length
-                  )}
-                  {" of "}
-                  {sortedComplaints.length} complaints
-                </p>
-
-                <div className="pagination-buttons">
-                  <button
-                    type="button"
-                    onClick={goToPreviousPage}
-                    disabled={safeCurrentPage === 1}
-                  >
-                    Previous
-                  </button>
-
-                  <span>
-                    Page {safeCurrentPage} of {totalPages}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={goToNextPage}
-                    disabled={safeCurrentPage >= totalPages}
-                  >
-                    Next
-                  </button>
+                        {loading ? "Loading..." : "Refresh"}
+                    </button>
                 </div>
-              </div>
-            </>
-          )}
-        </section>
-      </section>
-    </main>
-  );
+            </header>
+
+            <section className="admin-content">
+
+                {/* Heading */}
+                <section className="admin-heading">
+                    <p className="admin-eyebrow">
+                        ADMINISTRATION
+                    </p>
+
+                    <h1>Complaint Management</h1>
+
+                    <p>
+                        Review reported issues, assign workers,
+                        and monitor resolution progress.
+                    </p>
+                </section>
+
+                {/* Statistics */}
+                <section className="admin-stats">
+
+                    <article className="admin-stat">
+                        <p>
+                            <FileText size={15} />
+                            Total complaints
+                        </p>
+                        <h2>{stats.total}</h2>
+                    </article>
+
+                    <article className="admin-stat">
+                        <p>
+                            <AlertCircle size={15} />
+                            New reports
+                        </p>
+                        <h2>{stats.reported}</h2>
+                    </article>
+
+                    <article className="admin-stat">
+                        <p>
+                            <Clock3 size={15} />
+                            In progress
+                        </p>
+                        <h2>{stats.inProgress}</h2>
+                    </article>
+
+                    <article className="admin-stat">
+                        <p>
+                            <CheckCircle2 size={15} />
+                            Resolved
+                        </p>
+                        <h2>{stats.resolved}</h2>
+                    </article>
+
+                </section>
+
+                {/* Assignment feedback */}
+                {assignError && (
+                    <div className="admin-error" role="alert">
+                        <X size={17} />
+                        {assignError}
+                    </div>
+                )}
+
+                {assignSuccess && (
+                    <div className="admin-message" role="status">
+                        <CheckCircle2 size={17} />
+                        {assignSuccess}
+                    </div>
+                )}
+
+                {/* Complaint management */}
+                <section className="admin-table-section">
+
+                    <div className="admin-table-heading">
+                        <div>
+                            <p className="admin-eyebrow">
+                                CIVIC ISSUE MONITORING
+                            </p>
+
+                            <h2>All complaints</h2>
+                        </div>
+
+                        <span>
+                            {pagination.totalComplaints} matching
+                        </span>
+                    </div>
+
+                    {/* Search and filters */}
+                    <div className="admin-filters">
+
+                        <div className="admin-search-box">
+                            <Search size={17} />
+
+                            <input
+                                type="search"
+                                placeholder="Search complaints..."
+                                value={searchTerm}
+                                onChange={(event) => {
+                                    setSearchTerm(event.target.value);
+                                }}
+                                aria-label="Search complaints"
+                            />
+
+                            {searchTerm && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchTerm("")}
+                                    aria-label="Clear search"
+                                >
+                                    <X size={15} />
+                                </button>
+                            )}
+                        </div>
+
+                        <select
+                            value={statusFilter}
+                            onChange={(event) =>
+                                setStatusFilter(event.target.value)
+                            }
+                            aria-label="Filter by status"
+                        >
+                            {STATUS_OPTIONS.map((status) => (
+                                <option key={status} value={status}>
+                                    {status === "ALL"
+                                        ? "All statuses"
+                                        : formatStatus(status)}
+                                </option>
+                            ))}
+                        </select>
+
+                        <select
+                            value={categoryFilter}
+                            onChange={(event) =>
+                                setCategoryFilter(event.target.value)
+                            }
+                            aria-label="Filter by category"
+                        >
+                            <option value="ALL">
+                                All categories
+                            </option>
+
+                            {CATEGORY_OPTIONS.map((category) => (
+                                <option key={category} value={category}>
+                                    {formatStatus(category)}
+                                </option>
+                            ))}
+                        </select>
+
+                        <select
+                            value={sortBy}
+                            onChange={(event) =>
+                                setSortBy(event.target.value)
+                            }
+                            aria-label="Sort complaints"
+                        >
+                            <option value="NEWEST">
+                                Newest first
+                            </option>
+
+                            <option value="OLDEST">
+                                Oldest first
+                            </option>
+
+                            <option value="HIGHEST_PRIORITY">
+                                Highest priority
+                            </option>
+
+                            <option value="LOWEST_PRIORITY">
+                                Lowest priority
+                            </option>
+                        </select>
+
+                        <button
+                            type="button"
+                            className="admin-refresh"
+                            onClick={clearFilters}
+                            disabled={!hasActiveFilters}
+                        >
+                            Clear filters
+                        </button>
+
+                    </div>
+
+                    {/* Loading */}
+                    {loading ? (
+
+                        <div className="admin-message">
+                            <RefreshCw
+                                size={20}
+                                className="admin-spin"
+                            />
+                            Loading dashboard data...
+                        </div>
+
+                    ) : error ? (
+
+                        <div className="admin-error" role="alert">
+                            <AlertCircle size={19} />
+                            {error}
+                        </div>
+
+                    ) : complaints.length === 0 ? (
+
+                        <div className="admin-empty">
+                            <FileText size={35} />
+
+                            <h3>
+                                {pagination.totalComplaints === 0
+                                    ? "No matching complaints"
+                                    : "No complaints on this page"}
+                            </h3>
+
+                            <p>
+                                {hasActiveFilters
+                                    ? "Try changing your search or filters."
+                                    : "New citizen reports will appear here."}
+                            </p>
+                        </div>
+
+                    ) : (
+
+                        <>
+
+                            {/* Complaint cards */}
+                            <div className="admin-complaint-grid">
+
+                                {displayedComplaints.map((complaint) => {
+
+                                    const normalizedStatus =
+                                        complaint.status?.toUpperCase() || "";
+
+                                    const normalizedPriority =
+                                        complaint.priority?.toUpperCase() || "MEDIUM";
+
+                                    const canAssign =
+                                        !complaint.assignedTo &&
+                                        [
+                                            "UNDER_REVIEW",
+                                            "REOPENED",
+                                        ].includes(normalizedStatus);
+
+                                    const assignedWorker =
+                                        complaint.assignedTo;
+
+                                    // Backend stores image URLs as strings.
+                                    // This also supports older object-shaped data.
+                                    const firstImage = complaint.images?.[0];
+
+                                    const complaintImage =
+                                        typeof firstImage === "string"
+                                            ? firstImage
+                                            : firstImage?.url;
+
+                                    return (
+                                        <article
+                                            className="admin-complaint-card"
+                                            key={complaint._id}
+                                        >
+
+                                            {/* Image */}
+                                            <div className="admin-card-image">
+
+                                                {complaintImage ? (
+                                                    <img
+                                                        src={complaintImage}
+                                                        alt={complaint.title}
+                                                        loading="lazy"
+                                                    />
+                                                ) : (
+                                                    <div className="admin-image-placeholder">
+                                                        <FileText size={30} />
+                                                        <span>
+                                                            NO IMAGE AVAILABLE
+                                                        </span>
+                                                    </div>
+                                                )}
+
+                                                <span
+                                                    className={`admin-status status-${normalizedStatus.toLowerCase()}`}
+                                                >
+                                                    {formatStatus(normalizedStatus)}
+                                                </span>
+
+                                            </div>
+
+                                            {/* Card content */}
+                                            <div className="admin-card-content">
+
+                                                <div className="admin-card-topline">
+
+                                                    <span className="admin-card-category">
+                                                        {formatStatus(complaint.category)}
+                                                    </span>
+
+                                                    <span
+                                                        className={`admin-priority priority-${normalizedPriority.toLowerCase()}`}
+                                                    >
+                                                        {normalizedPriority} PRIORITY
+                                                    </span>
+
+                                                </div>
+
+                                                <h3>{complaint.title}</h3>
+
+                                                <p className="admin-card-description">
+                                                    {complaint.description ||
+                                                        "No description provided."}
+                                                </p>
+
+                                                {/* Information */}
+                                                <div className="admin-card-information">
+
+                                                    <div>
+                                                        <span>
+                                                            <MapPin size={12} />
+                                                            LOCATION
+                                                        </span>
+
+                                                        <p>
+                                                            {getLocation(complaint.location)}
+                                                        </p>
+                                                    </div>
+
+                                                    <div>
+                                                        <span>
+                                                            <Users size={12} />
+                                                            REPORTED BY
+                                                        </span>
+
+                                                        <p>
+                                                            {complaint.reportedBy?.name ||
+                                                                "Unknown"}
+                                                        </p>
+                                                    </div>
+
+                                                    <div>
+                                                        <span>
+                                                            REPORTED ON
+                                                        </span>
+
+                                                        <p>
+                                                            {formatDate(complaint.createdAt)}
+                                                        </p>
+                                                    </div>
+
+                                                </div>
+
+                                                {/* Worker assignment */}
+                                                <div className="admin-card-assignment">
+
+                                                    <span className="assignment-label">
+                                                        WORKER ASSIGNMENT
+                                                    </span>
+
+                                                    {assignedWorker ? (
+
+                                                        <div className="assigned-worker">
+
+                                                            <span className="worker-avatar">
+                                                                {assignedWorker.name
+                                                                    ?.charAt(0)
+                                                                    ?.toUpperCase() || "W"}
+                                                            </span>
+
+                                                            <span>
+                                                                {assignedWorker.name ||
+                                                                    "Worker assigned"}
+                                                            </span>
+
+                                                        </div>
+
+                                                    ) : canAssign ? (
+
+                                                        <div className="admin-assignment">
+
+                                                            <select
+                                                                value={
+                                                                    selectedWorkers[complaint._id] || ""
+                                                                }
+                                                                onChange={(event) =>
+                                                                    handleWorkerChange(
+                                                                        complaint._id,
+                                                                        event.target.value
+                                                                    )
+                                                                }
+                                                                disabled={
+                                                                    assigningId === complaint._id
+                                                                }
+                                                                aria-label={`Select worker for ${complaint.title}`}
+                                                            >
+                                                                <option value="">
+                                                                    Select worker
+                                                                </option>
+
+                                                                {workers.map((worker) => (
+                                                                    <option
+                                                                        key={worker._id}
+                                                                        value={worker._id}
+                                                                    >
+                                                                        {worker.name}
+                                                                    </option>
+                                                                ))}
+
+                                                            </select>
+
+                                                            <button
+                                                                type="button"
+                                                                className="admin-assign-btn"
+                                                                onClick={() =>
+                                                                    handleAssignWorker(complaint._id)
+                                                                }
+                                                                disabled={
+                                                                    assigningId === complaint._id ||
+                                                                    workers.length === 0
+                                                                }
+                                                            >
+                                                                {assigningId === complaint._id
+                                                                    ? "Assigning..."
+                                                                    : "Assign"}
+                                                            </button>
+
+                                                        </div>
+
+                                                    ) : (
+
+                                                        <span className="not-assigned">
+                                                            Not assigned
+                                                        </span>
+
+                                                    )}
+
+                                                </div>
+
+                                                {/* Footer */}
+                                                <div className="admin-card-footer">
+
+                                                    <Link
+                                                        to={`/complaints/${complaint._id}`}
+                                                        state={{ from: "/admin" }}
+                                                        className="admin-view-link"
+                                                    >
+                                                        Review complaint
+                                                        <ArrowUpRight size={17} />
+                                                    </Link>
+
+                                                </div>
+
+                                            </div>
+
+                                        </article>
+                                    );
+                                })}
+
+                            </div>
+
+                            {/* Server-side pagination */}
+                            <div className="admin-pagination">
+
+                                <p>
+                                    Showing{" "}
+                                    {firstRecord}
+                                    {" – "}
+                                    {lastRecord}
+                                    {" of "}
+                                    {pagination.totalComplaints} complaints
+                                </p>
+
+                                <div className="pagination-buttons">
+
+                                    <button
+                                        type="button"
+                                        onClick={goToPreviousPage}
+                                        disabled={!pagination.hasPreviousPage}
+                                    >
+                                        Previous
+                                    </button>
+
+                                    <span>
+                                        Page {safeCurrentPage} of {totalPages}
+                                    </span>
+
+                                    <button
+                                        type="button"
+                                        onClick={goToNextPage}
+                                        disabled={!pagination.hasNextPage}
+                                    >
+                                        Next
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                        </>
+
+                    )}
+
+                </section>
+
+            </section>
+
+        </main>
+    );
 }
 
 export default AdminDashboard;

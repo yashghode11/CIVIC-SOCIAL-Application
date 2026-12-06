@@ -1,10 +1,18 @@
 
+/* ==========================================
+   COMPLAINT DETAILS PAGE
+========================================== */
+
 .details-page {
     min-height: 100vh;
     background: #f7f8f5;
     color: #17231d;
     font-family: Arial, sans-serif;
 }
+
+/* ==========================================
+   HEADER
+========================================== */
 
 .details-header {
     display: flex;
@@ -33,6 +41,10 @@
     text-decoration: none;
 }
 
+/* ==========================================
+   COMPLAINT CARDS
+========================================== */
+
 .details-card {
     width: calc(100% - 40px);
     max-width: 850px;
@@ -58,6 +70,23 @@
     font-size: clamp(28px, 5vw, 40px);
     overflow-wrap: anywhere;
 }
+
+.details-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.details-title-row h1 {
+    margin-top: 0;
+    flex: 1;
+}
+
+/* ==========================================
+   COMPLAINT STATUS
+========================================== */
 
 .details-status {
     display: inline-block;
@@ -88,6 +117,10 @@
     color: #315ca8;
 }
 
+/* ==========================================
+   COMPLAINT INFORMATION
+========================================== */
+
 .details-field {
     margin-top: 30px;
 }
@@ -112,29 +145,232 @@
     margin-top: 12px;
 }
 
+.details-secondary {
+    margin-top: 5px;
+    color: var(--color-muted, #6b756e);
+    font-size: 13px;
+}
+
+.details-message,
+.details-empty {
+    color: var(--color-muted, #6b756e);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
 .details-error {
     padding: 40px 20px 16px;
     color: #b42318;
 }
 
-@media (max-width: 560px) {
-    .details-header {
-        padding: 20px;
-        gap: 12px;
-    }
+/* ==========================================
+   SUBMITTED IMAGES
+========================================== */
 
-    .details-card {
-        margin: 24px auto;
-        padding: 24px 20px;
-    }
-
-    .details-grid {
-        grid-template-columns: 1fr;
-    }
+.details-images-section > h2 {
+    margin-bottom: 20px;
 }
 
+.details-images-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+    margin-top: 20px;
+}
 
+.details-image-link {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #f1f3f1;
+    text-decoration: none;
+}
 
+.details-image-link img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    transition: transform 0.25s ease;
+}
+
+.details-image-link:hover img {
+    transform: scale(1.04);
+}
+
+.details-image-link span {
+    display: block;
+    padding: 10px 12px;
+    color: var(--color-primary, #237b52);
+    background: white;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* ==========================================
+   ADDITIONAL COMPLAINT IMAGE UPLOAD
+========================================== */
+
+.additional-images-section {
+    margin-top: 28px;
+    padding-top: 24px;
+    border-top: 1px solid #e5eae5;
+}
+
+.additional-images-heading h3 {
+    margin: 0 0 8px;
+    color: #17231d;
+    font-size: 18px;
+}
+
+.additional-images-heading p {
+    margin: 0 0 18px;
+    color: #6b756e;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* Select images button */
+
+.additional-images-label {
+    display: inline-block;
+    padding: 11px 18px;
+    border: 1px solid #27845b;
+    border-radius: 8px;
+    background: #edf7f0;
+    color: #237b52;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.additional-images-label:hover {
+    background: #dcefe2;
+}
+
+/* Selected image previews */
+
+.additional-images-preview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 22px;
+}
+
+.additional-image-item {
+    position: relative;
+    width: 130px;
+    min-width: 0;
+}
+
+.additional-image-item img {
+    display: block;
+    width: 130px;
+    height: 100px;
+    object-fit: cover;
+    border-radius: 9px;
+    border: 1px solid #e5eae5;
+}
+
+.additional-image-item button {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 25px;
+    height: 25px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 50%;
+    background: #b42318;
+    color: white;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+.additional-image-item button:hover {
+    background: #8f1d14;
+}
+
+.additional-image-item span {
+    display: block;
+    margin-top: 7px;
+    color: #6b756e;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+/* Upload button */
+
+.additional-images-upload-button {
+    display: block;
+    margin-top: 20px;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 8px;
+    background: #27845b;
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.additional-images-upload-button:hover:not(:disabled) {
+    background: #1d6846;
+}
+
+.additional-images-upload-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* ==========================================
+   ADMIN REVIEW SECTION
+========================================== */
+
+.details-admin-review > h2 {
+    margin-bottom: 12px;
+}
+
+.details-admin-review > p {
+    color: var(--color-muted, #6b756e);
+    line-height: 1.6;
+}
+
+.details-review-button {
+    margin-top: 16px;
+    padding: 11px 18px;
+    border: none;
+    border-radius: 7px;
+    background: var(--color-primary, #237b52);
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.details-review-button:hover:not(:disabled) {
+    background: var(--color-primary-hover, #1b6442);
+}
+
+.details-review-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.details-success {
+    margin-top: 14px;
+    color: var(--color-primary, #237b52);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* ==========================================
+   COMPLAINT PROGRESS TIMELINE
+========================================== */
 
 .details-timeline {
     margin-top: 24px;
@@ -224,132 +460,26 @@
     margin-bottom: 20px;
 }
 
-@media (max-width: 600px) {
-    .timeline-step {
-        gap: 12px;
-    }
-}
-
-/* ==========================================
-   COMPLAINT DETAIL PAGE ENHANCEMENTS
-========================================== */
-
-.details-title-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 16px;
-    flex-wrap: wrap;
-}
-
-.details-title-row h1 {
-    margin-top: 0;
-    flex: 1;
-}
-
-.details-message,
-.details-empty,
-.details-secondary {
-    color: var(--color-muted, #6b756e);
-    font-size: 14px;
-    line-height: 1.6;
-}
-
-.details-secondary {
-    margin-top: 5px;
-    font-size: 13px;
-}
-
-/* ==========================================
-   SUBMITTED IMAGES
-========================================== */
-
-.details-images-section > h2 {
-    margin-bottom: 20px;
-}
-
-.details-images-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 16px;
-    margin-top: 20px;
-}
-
-.details-image-link {
-    position: relative;
-    display: block;
-    overflow: hidden;
-    border-radius: 10px;
-    background: #f1f3f1;
-    text-decoration: none;
-}
-
-.details-image-link img {
-    width: 100%;
-    height: 200px;
-    object-fit: cover;
-    transition: transform 0.25s ease;
-}
-
-.details-image-link:hover img {
-    transform: scale(1.04);
-}
-
-.details-image-link span {
-    display: block;
-    padding: 10px 12px;
-    color: var(--color-primary, #237b52);
-    background: white;
-    font-size: 13px;
-    font-weight: 600;
-}
-
-/* ==========================================
-   ADMIN REVIEW SECTION
-========================================== */
-
-.details-admin-review > h2 {
-    margin-bottom: 12px;
-}
-
-.details-admin-review > p {
-    color: var(--color-muted, #6b756e);
-    line-height: 1.6;
-}
-
-.details-review-button {
-    margin-top: 16px;
-    padding: 11px 18px;
-    border: none;
-    border-radius: 7px;
-    background: var(--color-primary, #237b52);
-    color: white;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.2s ease;
-}
-
-.details-review-button:hover:not(:disabled) {
-    background: var(--color-primary-hover, #1b6442);
-}
-
-.details-review-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
-.details-success {
-    margin-top: 14px;
-    color: var(--color-primary, #237b52);
-    font-size: 14px;
-    font-weight: 600;
-}
-
 /* ==========================================
    RESPONSIVE LAYOUT
 ========================================== */
 
 @media (max-width: 600px) {
+
+    .details-header {
+        padding: 20px;
+        gap: 12px;
+    }
+
+    .details-card {
+        margin: 24px auto;
+        padding: 24px 20px;
+    }
+
+    .details-grid {
+        grid-template-columns: 1fr;
+    }
+
     .details-title-row {
         flex-direction: column;
     }
@@ -360,5 +490,26 @@
 
     .details-image-link img {
         height: 220px;
+    }
+
+    .timeline-step {
+        gap: 12px;
+    }
+
+    .additional-images-preview {
+        gap: 12px;
+    }
+
+    .additional-image-item {
+        width: calc(50% - 6px);
+    }
+
+    .additional-image-item img {
+        width: 100%;
+        height: 120px;
+    }
+
+    .additional-images-upload-button {
+        width: 100%;
     }
 }
