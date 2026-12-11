@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const complaintSchema = new mongoose.Schema(
@@ -54,7 +55,7 @@ const complaintSchema = new mongoose.Schema(
 
         location: {
             type: String,
-            required: true 
+            required: true
         },
 
         images: {
@@ -81,6 +82,29 @@ const complaintSchema = new mongoose.Schema(
     },
     { timestamps: true }
 );
+
+// Indexes for frequently used queries
+
+complaintSchema.index({ reportedBy: 1, createdAt: -1 });
+
+complaintSchema.index({ assignedTo: 1, createdAt: -1 });
+
+complaintSchema.index({
+    status: 1,
+    createdAt: -1,
+    _id: -1
+});
+
+complaintSchema.index({
+    category: 1,
+    createdAt: -1,
+    _id: -1
+});
+
+complaintSchema.index({ priority: 1, createdAt: -1 });
+
+// Admin dashboard default sorting
+complaintSchema.index({ createdAt: -1, _id: -1 });
 
 const Complaint = mongoose.model("Complaint", complaintSchema);
 
