@@ -267,8 +267,7 @@ function Dashboard() {
 
             const matchesSearch =
                 complaint.title?.toLowerCase().includes(query) ||
-                complaint.location?.address?.toLowerCase().includes(query) ||
-                complaint.location?.city?.toLowerCase().includes(query) ||
+                complaint.location?.toLowerCase().includes(query) ||
                 complaint.category?.toLowerCase().includes(query);
 
             const matchesStatus =
