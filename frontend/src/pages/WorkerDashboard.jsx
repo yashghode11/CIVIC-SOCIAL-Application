@@ -501,7 +501,7 @@ function WorkerDashboard() {
                                     complaint.priority?.toUpperCase() || "MEDIUM";
 
                                 const complaintImage =
-                                    complaint.images?.[0]?.url;
+    complaint.images?.[0];
 
                                 return (
 

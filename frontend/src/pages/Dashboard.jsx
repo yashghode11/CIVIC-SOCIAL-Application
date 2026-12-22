@@ -313,7 +313,7 @@ function Dashboard() {
     // ==========================================
 
     const getComplaintImage = (complaint) => {
-        return complaint.images?.[0]?.url || null;
+        return complaint.images?.[0] || null;
     };
 
 
