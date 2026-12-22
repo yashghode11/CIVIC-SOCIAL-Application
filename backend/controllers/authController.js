@@ -3,46 +3,82 @@ const User = require("../models/User.js");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
+// ==========================================
+// CONSTANTS
+// ==========================================
+
+const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_MAX_BYTES = 72;
+
+const JWT_EXPIRY = "1d";
+const JWT_ALGORITHM = "HS256";
+
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+
+// ==========================================
+// REGISTER USER
+// ==========================================
+
 const registerUser = async (req, res) => {
     try {
-        let { name, email, password } = req.body;
+        const { name, email, password } = req.body || {};
 
-        if (!name || !email || !password) {
+        // Validate data types
+        if (
+            typeof name !== "string" ||
+            typeof email !== "string" ||
+            typeof password !== "string"
+        ) {
+            return res.status(400).json({
+                message: "Please provide valid name, email and password.",
+            });
+        }
+
+        const normalizedName = name.trim();
+        const normalizedEmail = email.trim().toLowerCase();
+
+        // Validate required fields
+        if (!normalizedName || !normalizedEmail || !password) {
             return res.status(400).json({
                 message: "Please provide name, email and password.",
             });
         }
 
-        name = name.trim();
-        email = email.trim().toLowerCase();
-
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (!emailRegex.test(email)) {
+        // Validate email
+        if (!emailRegex.test(normalizedEmail)) {
             return res.status(400).json({
                 message: "Please provide a valid email address.",
             });
         }
 
-        if (name.length < 2 || name.length > 50) {
+        // Validate name
+        if (
+            normalizedName.length < 2 ||
+            normalizedName.length > 50
+        ) {
             return res.status(400).json({
                 message: "Name must be between 2 and 50 characters.",
             });
         }
 
-        if (password.length < 8) {
+        // Validate password
+        if (password.length < PASSWORD_MIN_LENGTH) {
             return res.status(400).json({
                 message: "Password must contain at least 8 characters.",
             });
         }
 
-        if (password.length > 72) {
+        if (Buffer.byteLength(password, "utf8") > PASSWORD_MAX_BYTES) {
             return res.status(400).json({
-                message: "Password cannot exceed 72 characters.",
+                message: "Password cannot exceed 72 bytes.",
             });
         }
 
-        const existingUser = await User.findOne({ email });
+        // Check existing user
+        const existingUser = await User.findOne({
+            email: normalizedEmail,
+        });
 
         if (existingUser) {
             return res.status(409).json({
@@ -50,11 +86,13 @@ const registerUser = async (req, res) => {
             });
         }
 
+        // Hash password
         const hashedPassword = await bcrypt.hash(password, 12);
 
+        // Create user
         const newUser = await User.create({
-            name,
-            email,
+            name: normalizedName,
+            email: normalizedEmail,
             password: hashedPassword,
         });
 
@@ -79,7 +117,7 @@ const registerUser = async (req, res) => {
 
         if (err.name === "ValidationError") {
             return res.status(400).json({
-                message: err.message,
+                message: "Please provide valid registration details.",
             });
         }
 
@@ -90,11 +128,19 @@ const registerUser = async (req, res) => {
 };
 
 
+// ==========================================
+// LOGIN USER
+// ==========================================
+
 const loginUser = async (req, res) => {
     try {
-        const { email, password } = req.body;
+        const { email, password } = req.body || {};
 
-        if (!email || !password) {
+        // Validate data types
+        if (
+            typeof email !== "string" ||
+            typeof password !== "string"
+        ) {
             return res.status(400).json({
                 message: "Please provide email and password.",
             });
@@ -102,6 +148,25 @@ const loginUser = async (req, res) => {
 
         const normalizedEmail = email.trim().toLowerCase();
 
+        if (!normalizedEmail || !password) {
+            return res.status(400).json({
+                message: "Please provide email and password.",
+            });
+        }
+
+        if (!emailRegex.test(normalizedEmail)) {
+            return res.status(400).json({
+                message: "Please provide a valid email address.",
+            });
+        }
+
+        if (Buffer.byteLength(password, "utf8") > PASSWORD_MAX_BYTES) {
+            return res.status(400).json({
+                message: "Invalid email or password.",
+            });
+        }
+
+        // Find user
         const existingUser = await User.findOne({
             email: normalizedEmail,
         });
@@ -112,6 +177,7 @@ const loginUser = async (req, res) => {
             });
         }
 
+        // Compare password
         const isCorrectPassword = await bcrypt.compare(
             password,
             existingUser.password
@@ -123,20 +189,28 @@ const loginUser = async (req, res) => {
             });
         }
 
+        // Validate JWT secret
         if (!process.env.JWT_SECRET) {
-            throw new Error("JWT_SECRET is not configured.");
+            console.error("JWT_SECRET is not configured.");
+
+            return res.status(500).json({
+                message: "Authentication service is not configured.",
+            });
         }
 
+        // Generate JWT
         const token = jwt.sign(
             {
-                userId: existingUser._id,
+                userId: existingUser._id.toString(),
             },
             process.env.JWT_SECRET,
             {
-                expiresIn: "1d",
+                expiresIn: JWT_EXPIRY,
+                algorithm: JWT_ALGORITHM,
             }
         );
 
+        // Set authentication cookie
         res.cookie("token", token, {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
@@ -164,10 +238,14 @@ const loginUser = async (req, res) => {
 };
 
 
+// ==========================================
+// GET CURRENT USER
+// ==========================================
+
 const getCurrentUser = async (req, res) => {
     try {
         const user = await User.findById(req.user.userId)
-            .select("-password");
+            .select("_id name email role");
 
         if (!user) {
             return res.status(404).json({
@@ -194,6 +272,10 @@ const getCurrentUser = async (req, res) => {
 };
 
 
+// ==========================================
+// LOGOUT USER
+// ==========================================
+
 const logoutUser = (req, res) => {
     res.clearCookie("token", {
         httpOnly: true,
@@ -206,6 +288,10 @@ const logoutUser = (req, res) => {
     });
 };
 
+
+// ==========================================
+// EXPORT CONTROLLERS
+// ==========================================
 
 module.exports = {
     registerUser,

@@ -1,6 +1,15 @@
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+} from "react";
+
+import {
+    Link,
+    useNavigate,
+} from "react-router-dom";
 
 import {
     Activity,
@@ -8,6 +17,7 @@ import {
     CheckCircle2,
     Clock3,
     FileText,
+    LogOut,
     MapPin,
     RefreshCw,
     User,
@@ -16,6 +26,7 @@ import {
 
 import api from "../services/api";
 import "./WorkerDashboard.css";
+
 
 // ==========================================
 // HELPER FUNCTIONS
@@ -54,17 +65,58 @@ const getLocation = (location) => {
     return "Location unavailable";
 };
 
+
 // ==========================================
 // WORKER DASHBOARD
 // ==========================================
 
 function WorkerDashboard() {
+    const navigate = useNavigate();
 
+    // Dashboard state
     const [complaints, setComplaints] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [updatingId, setUpdatingId] = useState("");
     const [actionMessage, setActionMessage] = useState("");
+
+    // Logout state
+    const [loggingOut, setLoggingOut] = useState(false);
+
+
+    // ==========================================
+    // VERIFY WORKER SESSION
+    // ==========================================
+
+    const verifySession = useCallback(async () => {
+        try {
+            const response = await api.get("/auth/me");
+
+            const user = response.data.user;
+
+            if (!user || user.role !== "WORKER") {
+                navigate("/", { replace: true });
+                return false;
+            }
+
+            return true;
+
+        } catch (err) {
+            console.error("Session verification failed:", err);
+
+            if (err.response?.status === 401) {
+                navigate("/", { replace: true });
+                return false;
+            }
+
+            setError(
+                "Unable to verify your session. Please try again."
+            );
+
+            return false;
+        }
+    }, [navigate]);
+
 
     // ==========================================
     // FETCH ASSIGNED COMPLAINTS
@@ -84,6 +136,11 @@ function WorkerDashboard() {
         } catch (err) {
             console.error("Worker dashboard error:", err);
 
+            if (err.response?.status === 401) {
+                navigate("/", { replace: true });
+                return;
+            }
+
             setError(
                 err.response?.data?.message ||
                 "Unable to load assigned complaints."
@@ -92,18 +149,70 @@ function WorkerDashboard() {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [navigate]);
+
+
+    // ==========================================
+    // INITIALIZE DASHBOARD
+    // VERIFY SESSION BEFORE FETCHING DATA
+    // ==========================================
 
     useEffect(() => {
-        fetchAssignedComplaints();
-    }, [fetchAssignedComplaints]);
+        let isMounted = true;
+
+        const initializeDashboard = async () => {
+            const isAuthenticated = await verifySession();
+
+            if (!isMounted) return;
+
+            if (isAuthenticated) {
+                await fetchAssignedComplaints();
+            } else {
+                setLoading(false);
+            }
+        };
+
+        initializeDashboard();
+
+        return () => {
+            isMounted = false;
+        };
+
+    }, [verifySession, fetchAssignedComplaints]);
+
+
+    // ==========================================
+    // LOGOUT WORKER
+    // ==========================================
+
+    const handleLogout = async () => {
+        try {
+            setLoggingOut(true);
+            setError("");
+
+            await api.post("/auth/logout");
+
+            navigate("/", { replace: true });
+
+        } catch (err) {
+            console.error("Worker logout failed:", err);
+
+            setError(
+                err.response?.data?.message ||
+                "Unable to logout. Please try again."
+            );
+
+        } finally {
+            setLoggingOut(false);
+        }
+    };
+
 
     // ==========================================
     // UPDATE COMPLAINT STATUS
     // ==========================================
 
     const handleStatusUpdate = async (complaintId, status) => {
-
         try {
             setUpdatingId(complaintId);
             setActionMessage("");
@@ -129,6 +238,11 @@ function WorkerDashboard() {
         } catch (err) {
             console.error("Status update error:", err);
 
+            if (err.response?.status === 401) {
+                navigate("/", { replace: true });
+                return;
+            }
+
             setError(
                 err.response?.data?.message ||
                 "Unable to update complaint status."
@@ -139,12 +253,12 @@ function WorkerDashboard() {
         }
     };
 
+
     // ==========================================
     // DASHBOARD STATISTICS
     // ==========================================
 
     const stats = useMemo(() => {
-
         const assigned = complaints.filter(
             (complaint) => complaint.status === "ASSIGNED"
         ).length;
@@ -166,12 +280,12 @@ function WorkerDashboard() {
 
     }, [complaints]);
 
+
     // ==========================================
     // RENDER
     // ==========================================
 
     return (
-
         <main className="worker-dashboard">
 
             {/* HEADER */}
@@ -191,7 +305,7 @@ function WorkerDashboard() {
                         type="button"
                         className="worker-refresh"
                         onClick={fetchAssignedComplaints}
-                        disabled={loading}
+                        disabled={loading || loggingOut}
                     >
                         <RefreshCw
                             size={14}
@@ -201,9 +315,21 @@ function WorkerDashboard() {
                         {loading ? "Loading..." : "Refresh"}
                     </button>
 
+                    <button
+                        type="button"
+                        className="worker-refresh"
+                        onClick={handleLogout}
+                        disabled={loggingOut}
+                    >
+                        <LogOut size={14} />
+
+                        {loggingOut ? "Logging out..." : "Logout"}
+                    </button>
+
                 </div>
 
             </header>
+
 
             <section className="worker-content">
 
@@ -225,6 +351,7 @@ function WorkerDashboard() {
 
                 </section>
 
+
                 {/* STATISTICS */}
                 <section className="worker-stats">
 
@@ -239,6 +366,7 @@ function WorkerDashboard() {
 
                     </article>
 
+
                     <article className="worker-stat">
 
                         <p>
@@ -250,6 +378,7 @@ function WorkerDashboard() {
 
                     </article>
 
+
                     <article className="worker-stat">
 
                         <p>
@@ -260,6 +389,7 @@ function WorkerDashboard() {
                         <h2>{stats.inProgress}</h2>
 
                     </article>
+
 
                     <article className="worker-stat worker-stat-highlight">
 
@@ -274,6 +404,7 @@ function WorkerDashboard() {
 
                 </section>
 
+
                 {/* SUCCESS MESSAGE */}
                 {actionMessage && (
 
@@ -286,6 +417,7 @@ function WorkerDashboard() {
                     </div>
 
                 )}
+
 
                 {/* ERROR MESSAGE */}
                 {error && (
@@ -300,12 +432,14 @@ function WorkerDashboard() {
 
                 )}
 
+
                 {/* COMPLAINTS SECTION */}
                 <section className="worker-complaints-section">
 
                     <div className="worker-section-heading">
 
                         <div>
+
                             <p className="worker-eyebrow">
                                 YOUR ASSIGNED TASKS
                             </p>
@@ -313,6 +447,7 @@ function WorkerDashboard() {
                             <h2>
                                 Work overview
                             </h2>
+
                         </div>
 
                         <span>
@@ -320,6 +455,7 @@ function WorkerDashboard() {
                         </span>
 
                     </div>
+
 
                     {/* LOADING */}
                     {loading ? (
@@ -407,6 +543,7 @@ function WorkerDashboard() {
 
                                         </div>
 
+
                                         {/* CARD CONTENT */}
                                         <div className="worker-card-content">
 
@@ -424,19 +561,23 @@ function WorkerDashboard() {
 
                                             </div>
 
+
                                             <h3>
                                                 {complaint.title}
                                             </h3>
+
 
                                             <p className="worker-description">
                                                 {complaint.description ||
                                                     "No description provided."}
                                             </p>
 
+
                                             {/* DETAILS */}
                                             <div className="worker-card-details">
 
                                                 <div>
+
                                                     <span>
                                                         <MapPin size={12} />
                                                         LOCATION
@@ -445,9 +586,12 @@ function WorkerDashboard() {
                                                     <p>
                                                         {getLocation(complaint.location)}
                                                     </p>
+
                                                 </div>
 
+
                                                 <div>
+
                                                     <span>
                                                         <User size={12} />
                                                         REPORTED BY
@@ -457,9 +601,12 @@ function WorkerDashboard() {
                                                         {complaint.reportedBy?.name ||
                                                             "Unknown"}
                                                     </p>
+
                                                 </div>
 
+
                                                 <div>
+
                                                     <span>
                                                         REPORTED ON
                                                     </span>
@@ -467,9 +614,11 @@ function WorkerDashboard() {
                                                     <p>
                                                         {formatDate(complaint.createdAt)}
                                                     </p>
+
                                                 </div>
 
                                             </div>
+
 
                                             {/* ACTIONS */}
                                             <div className="worker-card-actions">
@@ -496,6 +645,7 @@ function WorkerDashboard() {
 
                                                 )}
 
+
                                                 {status === "IN_PROGRESS" && (
 
                                                     <button
@@ -518,14 +668,19 @@ function WorkerDashboard() {
 
                                                 )}
 
+
                                                 {status === "RESOLVED" && (
 
                                                     <span className="worker-completed-label">
+
                                                         <CheckCircle2 size={15} />
+
                                                         Work completed
+
                                                     </span>
 
                                                 )}
+
 
                                                 <Link
                                                     to={`/complaints/${complaint._id}`}
@@ -553,7 +708,6 @@ function WorkerDashboard() {
             </section>
 
         </main>
-
     );
 }
 

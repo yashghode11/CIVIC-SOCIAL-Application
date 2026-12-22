@@ -11,16 +11,31 @@ const connectDB = require("./config/db.js");
 const authRoutes = require("./routes/authRoutes");
 const complaintRoutes = require("./routes/complaintRoutes.js");
 const userRoutes = require("./routes/userRoutes.js");
+const geocodingRoutes = require("./routes/geocodingRoutes");
 
 const app = express();
 
 // Configure application middleware
+
+const allowedOrigins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://10.205.221.30:5173"
+];
+
 app.use(
     cors({
-        origin: process.env.FRONTEND_URL || "http://localhost:5173",
-        credentials: true,
+        origin: (origin, callback) => {
+            if (!origin || allowedOrigins.includes(origin)) {
+                return callback(null, true);
+            }
+
+            return callback(new Error("Not allowed by CORS"));
+        },
+        credentials: true
     })
 );
+
 
 app.use(express.json());
 app.use(cookieParser());
@@ -29,6 +44,7 @@ app.use(cookieParser());
 app.use("/api/auth", authRoutes);
 app.use("/api/complaints", complaintRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/geocoding", geocodingRoutes);
 
 // Health-check route
 app.get("/", (req, res) => {
@@ -42,9 +58,9 @@ const startServer = async () => {
 
         const PORT = process.env.PORT || 3000;
 
-        app.listen(PORT, () => {
-            console.log(`Backend server is running on port ${PORT}`);
-        });
+        app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server running on port ${PORT}`);
+});
     } catch (error) {
         console.error("Failed to start the server:", error.message);
         process.exit(1);

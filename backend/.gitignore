@@ -1,16 +1,27 @@
 # Dependencies
 node_modules/
 
-# Environment variables
+# Environment variables and secrets
 .env
+.env.*
+!.env.example
 
 # Logs
+logs/
 *.log
 npm-debug.log*
+
+# Testing
+coverage/
+
+# Temporary files
+tmp/
+temp/
 
 # OS files
 .DS_Store
 Thumbs.db
 
-# VS Code
+# IDE
 .vscode/
+.idea/

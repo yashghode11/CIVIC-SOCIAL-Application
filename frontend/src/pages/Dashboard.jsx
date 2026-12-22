@@ -1,21 +1,28 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+
 import {
     ArrowRight,
     CheckCircle2,
     Clock3,
     FileText,
+    LogOut,
     MapPin,
     Plus,
     RefreshCw,
     Search,
     ShieldCheck,
+    X,
     XCircle,
 } from "lucide-react";
 
 import api from "../services/api";
 import "./Dashboard.css";
+
+// ==========================================
+// CONSTANTS
+// ==========================================
 
 const STATUS_OPTIONS = [
     "ALL",
@@ -27,6 +34,10 @@ const STATUS_OPTIONS = [
     "VERIFIED",
     "REOPENED",
 ];
+
+// ==========================================
+// HELPER FUNCTIONS
+// ==========================================
 
 const formatStatus = (status) => {
     return status?.replaceAll("_", " ") || "UNKNOWN";
@@ -42,54 +53,181 @@ const formatDate = (date) => {
     });
 };
 
+
+// ==========================================
+// CITIZEN DASHBOARD
+// ==========================================
+
 function Dashboard() {
+    const navigate = useNavigate();
+
+    // Dashboard state
     const [complaints, setComplaints] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [updatingId, setUpdatingId] = useState(null);
     const [actionMessage, setActionMessage] = useState("");
 
+    // Search and filters
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("ALL");
+
+    // Logout state
+    const [loggingOut, setLoggingOut] = useState(false);
+
+
+    // ==========================================
+    // VERIFY USER SESSION
+    // ==========================================
+
+    const verifySession = async () => {
+        try {
+            const response = await api.get("/auth/me");
+
+            const user = response.data.user;
+
+            if (!user || user.role !== "CITIZEN") {
+                navigate("/", { replace: true });
+                return false;
+            }
+
+            return true;
+
+        } catch (err) {
+            console.error("Session verification failed:", err);
+
+            if (err.response?.status === 401) {
+                navigate("/", { replace: true });
+                return false;
+            }
+
+            setError(
+                "Unable to verify your session. Please try again."
+            );
+
+            return false;
+        }
+    };
+
+
+    // ==========================================
+    // FETCH CITIZEN COMPLAINTS
+    // ==========================================
 
     const fetchComplaints = async () => {
         try {
             setLoading(true);
             setError("");
 
-            const response = await api.get("/complaints/myComplaints");
+            const response = await api.get(
+                "/complaints/myComplaints"
+            );
 
-            setComplaints(response.data.complaints || []);
+            setComplaints(
+                response.data.complaints || []
+            );
+
         } catch (err) {
             console.error("Failed to fetch complaints:", err);
+
+            if (err.response?.status === 401) {
+                navigate("/", { replace: true });
+                return;
+            }
 
             setError(
                 err.response?.data?.message ||
                 "Unable to load your complaints. Please try again."
             );
+
         } finally {
             setLoading(false);
         }
     };
 
+
+    // ==========================================
+    // LOGOUT USER
+    // ==========================================
+
+    const handleLogout = async () => {
+        try {
+            setLoggingOut(true);
+            setError("");
+
+            await api.post("/auth/logout");
+
+            navigate("/", { replace: true });
+
+        } catch (err) {
+            console.error("Logout failed:", err);
+
+            setError(
+                err.response?.data?.message ||
+                "Unable to logout. Please try again."
+            );
+
+        } finally {
+            setLoggingOut(false);
+        }
+    };
+
+
+    // ==========================================
+    // INITIALIZE DASHBOARD
+    // VERIFY SESSION BEFORE FETCHING COMPLAINTS
+    // ==========================================
+
     useEffect(() => {
-        fetchComplaints();
+        let isMounted = true;
+
+        const initializeDashboard = async () => {
+            const isAuthenticated = await verifySession();
+
+            if (!isMounted) return;
+
+            if (isAuthenticated) {
+                await fetchComplaints();
+            } else {
+                setLoading(false);
+            }
+        };
+
+        initializeDashboard();
+
+        return () => {
+            isMounted = false;
+        };
     }, []);
 
-    const handleStatusUpdate = async (complaintId, newStatus) => {
+
+    // ==========================================
+    // UPDATE COMPLAINT STATUS
+    // ==========================================
+
+    const handleStatusUpdate = async (
+        complaintId,
+        newStatus
+    ) => {
         try {
             setUpdatingId(complaintId);
             setActionMessage("");
             setError("");
 
-            await api.patch(`/complaints/${complaintId}/status`, {
-                status: newStatus,
-            });
+            await api.patch(
+                `/complaints/${complaintId}/status`,
+                {
+                    status: newStatus,
+                }
+            );
 
             setComplaints((previous) =>
                 previous.map((complaint) =>
                     complaint._id === complaintId
-                        ? { ...complaint, status: newStatus }
+                        ? {
+                            ...complaint,
+                            status: newStatus,
+                        }
                         : complaint
                 )
             );
@@ -99,17 +237,29 @@ function Dashboard() {
                     ? "Resolution verified successfully."
                     : "Complaint reopened successfully."
             );
+
         } catch (err) {
             console.error("Status update failed:", err);
+
+            if (err.response?.status === 401) {
+                navigate("/", { replace: true });
+                return;
+            }
 
             setError(
                 err.response?.data?.message ||
                 "Unable to update complaint status."
             );
+
         } finally {
             setUpdatingId(null);
         }
     };
+
+
+    // ==========================================
+    // FILTER COMPLAINTS
+    // ==========================================
 
     const filteredComplaints = useMemo(() => {
         return complaints.filter((complaint) => {
@@ -128,6 +278,11 @@ function Dashboard() {
             return matchesSearch && matchesStatus;
         });
     }, [complaints, search, statusFilter]);
+
+
+    // ==========================================
+    // DASHBOARD STATISTICS
+    // ==========================================
 
     const totalComplaints = complaints.length;
 
@@ -148,19 +303,33 @@ function Dashboard() {
     ).length;
 
     const resolutionRate = totalComplaints
-        ? Math.round((resolvedComplaints / totalComplaints) * 100)
+        ? Math.round(
+            (resolvedComplaints / totalComplaints) * 100
+        )
         : 0;
+
+
+    // ==========================================
+    // HELPER: GET COMPLAINT IMAGE
+    // ==========================================
 
     const getComplaintImage = (complaint) => {
         return complaint.images?.[0]?.url || null;
     };
+
+
+    // ==========================================
+    // HELPER: GET COMPLAINT LOCATION
+    // ==========================================
 
     const getLocation = (complaint) => {
         const location = complaint.location;
 
         if (!location) return "Location unavailable";
 
-        if (typeof location === "string") return location;
+        if (typeof location === "string") {
+            return location;
+        }
 
         return (
             location.address ||
@@ -169,16 +338,23 @@ function Dashboard() {
         );
     };
 
+
+    // ==========================================
+    // RENDER DASHBOARD
+    // ==========================================
+
     return (
         <div className="citizen-dashboard">
 
             {/* Header */}
             <header className="dashboard-header">
+
                 <Link to="/" className="dashboard-brand">
                     CIVIC<span>.</span>SOCIAL
                 </Link>
 
                 <div className="dashboard-header-right">
+
                     <span className="citizen-label">
                         CITIZEN PORTAL
                     </span>
@@ -190,13 +366,30 @@ function Dashboard() {
                         <Plus size={17} />
                         Report an Issue
                     </Link>
+
+                    <button
+                        type="button"
+                        className="header-report-btn"
+                        onClick={handleLogout}
+                        disabled={loggingOut}
+                    >
+                        <LogOut size={17} />
+
+                        {loggingOut
+                            ? "Logging out..."
+                            : "Logout"}
+                    </button>
+
                 </div>
+
             </header>
+
 
             <main className="dashboard-main">
 
                 {/* Welcome section */}
                 <section className="dashboard-welcome">
+
                     <div>
                         <span className="dashboard-eyebrow">
                             YOUR CIVIC ACTIVITY
@@ -219,7 +412,9 @@ function Dashboard() {
                         <div className="decoration-line"></div>
                         <small>BUILDING BETTER COMMUNITIES</small>
                     </div>
+
                 </section>
+
 
                 {/* Statistics */}
                 <section className="dashboard-stats">
@@ -266,10 +461,12 @@ function Dashboard() {
 
                 </section>
 
+
                 {/* Complaint section */}
                 <section className="complaints-section">
 
                     <div className="complaints-heading">
+
                         <div>
                             <span className="dashboard-eyebrow">
                                 YOUR SUBMISSIONS
@@ -289,39 +486,56 @@ function Dashboard() {
                         >
                             <RefreshCw
                                 size={16}
-                                className={loading ? "spin-icon" : ""}
+                                className={
+                                    loading ? "spin-icon" : ""
+                                }
                             />
+
                             Refresh
                         </button>
+
                     </div>
+
 
                     {/* Search and filter */}
                     <div className="complaint-toolbar">
 
                         <div className="complaint-search">
+
                             <Search size={18} />
 
                             <input
                                 type="text"
                                 placeholder="Search by title, location or category..."
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={(e) =>
+                                    setSearch(e.target.value)
+                                }
                             />
 
                             {search && (
-                                <button onClick={() => setSearch("")}>
+                                <button
+                                    type="button"
+                                    onClick={() => setSearch("")}
+                                >
                                     <X size={16} />
                                 </button>
                             )}
+
                         </div>
 
                         <select
                             value={statusFilter}
-                            onChange={(e) => setStatusFilter(e.target.value)}
+                            onChange={(e) =>
+                                setStatusFilter(e.target.value)
+                            }
                             className="status-filter"
                         >
                             {STATUS_OPTIONS.map((status) => (
-                                <option key={status} value={status}>
+                                <option
+                                    key={status}
+                                    value={status}
+                                >
                                     {status === "ALL"
                                         ? "All statuses"
                                         : formatStatus(status)}
@@ -330,6 +544,7 @@ function Dashboard() {
                         </select>
 
                     </div>
+
 
                     {/* Messages */}
                     {error && (
@@ -346,16 +561,22 @@ function Dashboard() {
                         </div>
                     )}
 
-                    {/* Loading */}
+
+                    {/* Loading and complaints */}
                     {loading ? (
+
                         <div className="dashboard-loading">
-                            <RefreshCw className="spin-icon" size={25} />
+                            <RefreshCw
+                                className="spin-icon"
+                                size={25}
+                            />
                             <p>Loading your complaints...</p>
                         </div>
+
                     ) : filteredComplaints.length === 0 ? (
 
-                        /* Empty state */
                         <div className="complaint-empty">
+
                             <div className="empty-icon">
                                 <FileText size={30} />
                             </div>
@@ -381,11 +602,11 @@ function Dashboard() {
                                     Report your first issue
                                 </Link>
                             )}
+
                         </div>
 
                     ) : (
 
-                        /* Complaint cards */
                         <>
                             <div className="complaint-results">
                                 Showing {filteredComplaints.length} of{" "}
@@ -427,6 +648,7 @@ function Dashboard() {
                                                 </span>
                                             </Link>
 
+
                                             {/* Content */}
                                             <div className="complaint-card-body">
 
@@ -453,6 +675,7 @@ function Dashboard() {
 
                                                 <div className="complaint-card-location">
                                                     <MapPin size={15} />
+
                                                     <span>
                                                         {getLocation(complaint)}
                                                     </span>
@@ -472,7 +695,10 @@ function Dashboard() {
                                                         <div className="complaint-actions">
 
                                                             <button
-                                                                disabled={updatingId === complaint._id}
+                                                                type="button"
+                                                                disabled={
+                                                                    updatingId === complaint._id
+                                                                }
                                                                 onClick={() =>
                                                                     handleStatusUpdate(
                                                                         complaint._id,
@@ -485,7 +711,10 @@ function Dashboard() {
                                                             </button>
 
                                                             <button
-                                                                disabled={updatingId === complaint._id}
+                                                                type="button"
+                                                                disabled={
+                                                                    updatingId === complaint._id
+                                                                }
                                                                 onClick={() =>
                                                                     handleStatusUpdate(
                                                                         complaint._id,
@@ -501,19 +730,24 @@ function Dashboard() {
                                                     )}
 
                                                 </div>
+
                                             </div>
+
                                         </article>
                                     );
                                 })}
 
                             </div>
                         </>
+
                     )}
 
                 </section>
 
             </main>
 
+
+            {/* Footer */}
             <footer className="dashboard-footer">
                 <span>CIVIC.SOCIAL</span>
                 <p>Small actions. Meaningful change.</p>

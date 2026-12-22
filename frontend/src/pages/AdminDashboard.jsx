@@ -1,5 +1,6 @@
 
 import "./AdminDashboard.css";
+
 import {
     useCallback,
     useEffect,
@@ -7,10 +8,14 @@ import {
     useState,
 } from "react";
 
-import { Link } from "react-router-dom";
+import {
+    Link,
+    useNavigate,
+} from "react-router-dom";
 
 import {
     RefreshCw,
+    LogOut,
     Search,
     MapPin,
     FileText,
@@ -23,6 +28,7 @@ import {
 } from "lucide-react";
 
 import api from "../services/api";
+
 
 // ==========================================
 // CONFIGURATION
@@ -62,6 +68,7 @@ const CATEGORY_OPTIONS = [
     "OTHER",
 ];
 
+
 // ==========================================
 // HELPER FUNCTIONS
 // ==========================================
@@ -99,11 +106,16 @@ const getLocation = (location) => {
     return "Location unavailable";
 };
 
+
 // ==========================================
 // ADMIN DASHBOARD COMPONENT
 // ==========================================
 
 function AdminDashboard() {
+
+    const navigate = useNavigate();
+
+
     // ==========================================
     // 1. DASHBOARD STATE
     // ==========================================
@@ -112,15 +124,18 @@ function AdminDashboard() {
     const [workers, setWorkers] = useState([]);
 
     const [stats, setStats] = useState({
-    total: 0,
-    reported: 0,
-    inProgress: 0,
-    resolved: 0,
-    verified: 0,
-});
+        total: 0,
+        reported: 0,
+        inProgress: 0,
+        resolved: 0,
+        verified: 0,
+    });
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
+    const [loggingOut, setLoggingOut] = useState(false);
+    const [adminVerified, setAdminVerified] = useState(false);
 
     const [pagination, setPagination] = useState({
         currentPage: 1,
@@ -147,6 +162,7 @@ function AdminDashboard() {
     const [sortBy, setSortBy] = useState("NEWEST");
     const [currentPage, setCurrentPage] = useState(1);
 
+
     // ==========================================
     // 2. DEBOUNCE SEARCH
     // ==========================================
@@ -157,7 +173,9 @@ function AdminDashboard() {
         }, 350);
 
         return () => clearTimeout(timer);
+
     }, [searchTerm]);
+
 
     // ==========================================
     // 3. FETCH WORKERS
@@ -168,41 +186,45 @@ function AdminDashboard() {
             const response = await api.get("/users/workers");
 
             setWorkers(response.data.workers || []);
+
         } catch (err) {
             console.error("Workers fetch error:", err);
+
+            if (err.response?.status === 401) {
+                navigate("/", { replace: true });
+            }
         }
-    }, []);
+    }, [navigate]);
+
 
     // ==========================================
-// FETCH GLOBAL DASHBOARD STATISTICS
-// ==========================================
+    // 4. FETCH GLOBAL DASHBOARD STATISTICS
+    // ==========================================
 
-const fetchDashboardStats = useCallback(async () => {
-    try {
-        const response = await api.get("/complaints/stats");
+    const fetchDashboardStats = useCallback(async () => {
+        try {
+            const response = await api.get("/complaints/stats");
 
-        setStats({
-            total: response.data.stats.total || 0,
-            reported: response.data.stats.reported || 0,
-            inProgress: response.data.stats.inProgress || 0,
-            resolved: response.data.stats.resolved || 0,
-            verified: response.data.stats.verified || 0,
-        });
-    } catch (err) {
-        console.error("Dashboard statistics error:", err);
-    }
-}, []);
+            setStats({
+                total: response.data.stats.total || 0,
+                reported: response.data.stats.reported || 0,
+                inProgress: response.data.stats.inProgress || 0,
+                resolved: response.data.stats.resolved || 0,
+                verified: response.data.stats.verified || 0,
+            });
 
-useEffect(() => {
-    fetchDashboardStats();
-}, [fetchDashboardStats]);
+        } catch (err) {
+            console.error("Dashboard statistics error:", err);
 
-    useEffect(() => {
-        fetchWorkers();
-    }, [fetchWorkers]);
+            if (err.response?.status === 401) {
+                navigate("/", { replace: true });
+            }
+        }
+    }, [navigate]);
+
 
     // ==========================================
-    // 4. FETCH PAGINATED COMPLAINTS
+    // 5. FETCH PAGINATED COMPLAINTS
     // ==========================================
 
     const fetchComplaints = useCallback(async () => {
@@ -237,40 +259,167 @@ useEffect(() => {
             if (response.data.pagination) {
                 setPagination(response.data.pagination);
             }
+
         } catch (err) {
             console.error("Complaints fetch error:", err);
+
+            if (err.response?.status === 401) {
+                navigate("/", { replace: true });
+                return;
+            }
 
             setError(
                 err.response?.data?.message ||
                 "Unable to load complaints. Please try again."
             );
+
         } finally {
             setLoading(false);
         }
+
     }, [
         currentPage,
         debouncedSearch,
         statusFilter,
         categoryFilter,
         sortBy,
+        navigate,
     ]);
 
-    useEffect(() => {
-        fetchComplaints();
-    }, [fetchComplaints]);
 
     // ==========================================
-    // 5. REFRESH DASHBOARD
+    // 6. VERIFY ADMIN SESSION
+    // ==========================================
+
+    const verifySession = useCallback(async () => {
+        try {
+            const response = await api.get("/auth/me");
+
+            const user = response.data.user;
+
+            if (!user || user.role !== "ADMIN") {
+                navigate("/", { replace: true });
+                return false;
+            }
+
+            return true;
+
+        } catch (err) {
+            console.error("Admin session verification failed:", err);
+
+            if (err.response?.status === 401) {
+                navigate("/", { replace: true });
+                return false;
+            }
+
+            setError(
+                "Unable to verify your session. Please try again."
+            );
+
+            return false;
+        }
+
+    }, [navigate]);
+
+
+    // ==========================================
+    // 7. INITIALIZE ADMIN DASHBOARD
+    // ==========================================
+
+    useEffect(() => {
+        let isMounted = true;
+
+        const initializeDashboard = async () => {
+            const isAuthenticated = await verifySession();
+
+            if (!isMounted) return;
+
+            if (isAuthenticated) {
+                setAdminVerified(true);
+            } else {
+                setLoading(false);
+            }
+        };
+
+        initializeDashboard();
+
+        return () => {
+            isMounted = false;
+        };
+
+    }, [verifySession]);
+
+
+    // ==========================================
+    // 8. LOAD DATA AFTER ADMIN VERIFICATION
+    // ==========================================
+
+    useEffect(() => {
+        if (!adminVerified) return;
+
+        fetchWorkers();
+        fetchDashboardStats();
+
+    }, [
+        adminVerified,
+        fetchWorkers,
+        fetchDashboardStats,
+    ]);
+
+
+    useEffect(() => {
+        if (!adminVerified) return;
+
+        fetchComplaints();
+
+    }, [
+        adminVerified,
+        fetchComplaints,
+    ]);
+
+
+    // ==========================================
+    // 9. ADMIN LOGOUT
+    // ==========================================
+
+    const handleLogout = async () => {
+        try {
+            setLoggingOut(true);
+            setError("");
+
+            await api.post("/auth/logout");
+
+            navigate("/", { replace: true });
+
+        } catch (err) {
+            console.error("Admin logout failed:", err);
+
+            setError(
+                err.response?.data?.message ||
+                "Unable to logout. Please try again."
+            );
+
+        } finally {
+            setLoggingOut(false);
+        }
+    };
+
+
+    // ==========================================
+    // 10. REFRESH DASHBOARD
     // ==========================================
 
     const fetchDashboardData = () => {
-    fetchWorkers();
-    fetchComplaints();
-    fetchDashboardStats();
-};
+        if (!adminVerified) return;
+
+        fetchWorkers();
+        fetchComplaints();
+        fetchDashboardStats();
+    };
+
 
     // ==========================================
-    // 6. WORKER SELECTION
+    // 11. WORKER SELECTION
     // ==========================================
 
     const handleWorkerChange = (complaintId, workerId) => {
@@ -283,11 +432,13 @@ useEffect(() => {
         setAssignSuccess("");
     };
 
+
     // ==========================================
-    // 7. ASSIGN WORKER
+    // 12. ASSIGN WORKER
     // ==========================================
 
     const handleAssignWorker = async (complaintId) => {
+
         const workerId = selectedWorkers[complaintId];
 
         if (!workerId) {
@@ -315,27 +466,36 @@ useEffect(() => {
 
             // Refresh the current server-side page.
             await Promise.all([
-    fetchComplaints(),
-    fetchDashboardStats(),
-]);
+                fetchComplaints(),
+                fetchDashboardStats(),
+            ]);
+
         } catch (err) {
             console.error("Worker assignment error:", err);
+
+            if (err.response?.status === 401) {
+                navigate("/", { replace: true });
+                return;
+            }
 
             setAssignError(
                 err.response?.data?.message ||
                 "Unable to assign the worker."
             );
+
         } finally {
             setAssigningId("");
         }
     };
 
+
     // ==========================================
-    // 8. RESET PAGE WHEN FILTERS CHANGE
+    // 13. RESET PAGE WHEN FILTERS CHANGE
     // ==========================================
 
     useEffect(() => {
         setCurrentPage(1);
+
     }, [
         debouncedSearch,
         statusFilter,
@@ -343,8 +503,9 @@ useEffect(() => {
         sortBy,
     ]);
 
+
     // ==========================================
-    // 9. PRIORITY SORTING
+    // 14. PRIORITY SORTING
     // ==========================================
 
     // Priority sorting is currently performed on the
@@ -371,14 +532,18 @@ useEffect(() => {
         }
 
         return sorted;
+
     }, [complaints, sortBy]);
 
+
     // ==========================================
-    // 10. PAGINATION
+    // 15. PAGINATION
     // ==========================================
 
     const totalPages = pagination.totalPages || 0;
-    const safeCurrentPage = pagination.currentPage || currentPage;
+
+    const safeCurrentPage =
+        pagination.currentPage || currentPage;
 
     const goToPreviousPage = () => {
         if (pagination.hasPreviousPage) {
@@ -402,11 +567,9 @@ useEffect(() => {
         pagination.totalComplaints
     );
 
-    // ==========================================
-   
 
     // ==========================================
-    // 11. CLEAR FILTERS
+    // 16. CLEAR FILTERS
     // ==========================================
 
     const clearFilters = () => {
@@ -424,20 +587,23 @@ useEffect(() => {
         categoryFilter !== "ALL" ||
         sortBy !== "NEWEST";
 
+
     // ==========================================
-    // 12. RENDER DASHBOARD
+    // 17. RENDER DASHBOARD
     // ==========================================
 
     return (
         <main className="admin-dashboard">
 
-            {/* Header */}
+            {/* HEADER */}
             <header className="admin-header">
+
                 <Link to="/" className="admin-brand">
                     CIVIC<span>.SOCIAL</span>
                 </Link>
 
                 <div>
+
                     <span className="admin-role">
                         ADMINISTRATOR
                     </span>
@@ -446,7 +612,7 @@ useEffect(() => {
                         type="button"
                         className="admin-refresh"
                         onClick={fetchDashboardData}
-                        disabled={loading}
+                        disabled={loading || loggingOut}
                     >
                         <RefreshCw
                             size={14}
@@ -455,13 +621,30 @@ useEffect(() => {
 
                         {loading ? "Loading..." : "Refresh"}
                     </button>
+
+                    <button
+                        type="button"
+                        className="admin-refresh"
+                        onClick={handleLogout}
+                        disabled={loggingOut}
+                    >
+                        <LogOut size={14} />
+
+                        {loggingOut
+                            ? "Logging out..."
+                            : "Logout"}
+                    </button>
+
                 </div>
+
             </header>
+
 
             <section className="admin-content">
 
-                {/* Heading */}
+                {/* HEADING */}
                 <section className="admin-heading">
+
                     <p className="admin-eyebrow">
                         ADMINISTRATION
                     </p>
@@ -472,81 +655,117 @@ useEffect(() => {
                         Review reported issues, assign workers,
                         and monitor resolution progress.
                     </p>
+
                 </section>
 
-                {/* Statistics */}
+
+                {/* STATISTICS */}
                 <section className="admin-stats">
 
                     <article className="admin-stat">
+
                         <p>
                             <FileText size={15} />
                             Total complaints
                         </p>
+
                         <h2>{stats.total}</h2>
+
                     </article>
 
+
                     <article className="admin-stat">
+
                         <p>
                             <AlertCircle size={15} />
                             New reports
                         </p>
+
                         <h2>{stats.reported}</h2>
+
                     </article>
 
+
                     <article className="admin-stat">
+
                         <p>
                             <Clock3 size={15} />
                             In progress
                         </p>
+
                         <h2>{stats.inProgress}</h2>
+
                     </article>
 
+
                     <article className="admin-stat">
+
                         <p>
                             <CheckCircle2 size={15} />
                             Resolved
                         </p>
+
                         <h2>{stats.resolved}</h2>
+
                     </article>
 
                 </section>
 
-                {/* Assignment feedback */}
+
+                {/* ASSIGNMENT FEEDBACK */}
                 {assignError && (
+
                     <div className="admin-error" role="alert">
+
                         <X size={17} />
+
                         {assignError}
+
                     </div>
+
                 )}
+
 
                 {assignSuccess && (
+
                     <div className="admin-message" role="status">
+
                         <CheckCircle2 size={17} />
+
                         {assignSuccess}
+
                     </div>
+
                 )}
 
-                {/* Complaint management */}
+
+                {/* COMPLAINT MANAGEMENT */}
                 <section className="admin-table-section">
 
                     <div className="admin-table-heading">
+
                         <div>
+
                             <p className="admin-eyebrow">
                                 CIVIC ISSUE MONITORING
                             </p>
 
                             <h2>All complaints</h2>
+
                         </div>
 
                         <span>
                             {pagination.totalComplaints} matching
                         </span>
+
                     </div>
 
-                    {/* Search and filters */}
+
+                    {/* SEARCH AND FILTERS */}
                     <div className="admin-filters">
 
                         <div className="admin-search-box">
+
                             <Search size={17} />
 
                             <input
@@ -560,6 +779,7 @@ useEffect(() => {
                             />
 
                             {searchTerm && (
+
                                 <button
                                     type="button"
                                     onClick={() => setSearchTerm("")}
@@ -567,8 +787,11 @@ useEffect(() => {
                                 >
                                     <X size={15} />
                                 </button>
+
                             )}
+
                         </div>
+
 
                         <select
                             value={statusFilter}
@@ -577,14 +800,19 @@ useEffect(() => {
                             }
                             aria-label="Filter by status"
                         >
+
                             {STATUS_OPTIONS.map((status) => (
+
                                 <option key={status} value={status}>
                                     {status === "ALL"
                                         ? "All statuses"
                                         : formatStatus(status)}
                                 </option>
+
                             ))}
+
                         </select>
+
 
                         <select
                             value={categoryFilter}
@@ -593,16 +821,21 @@ useEffect(() => {
                             }
                             aria-label="Filter by category"
                         >
+
                             <option value="ALL">
                                 All categories
                             </option>
 
                             {CATEGORY_OPTIONS.map((category) => (
+
                                 <option key={category} value={category}>
                                     {formatStatus(category)}
                                 </option>
+
                             ))}
+
                         </select>
+
 
                         <select
                             value={sortBy}
@@ -611,6 +844,7 @@ useEffect(() => {
                             }
                             aria-label="Sort complaints"
                         >
+
                             <option value="NEWEST">
                                 Newest first
                             </option>
@@ -626,7 +860,9 @@ useEffect(() => {
                             <option value="LOWEST_PRIORITY">
                                 Lowest priority
                             </option>
+
                         </select>
+
 
                         <button
                             type="button"
@@ -639,27 +875,35 @@ useEffect(() => {
 
                     </div>
 
-                    {/* Loading */}
+
+                    {/* LOADING */}
                     {loading ? (
 
                         <div className="admin-message">
+
                             <RefreshCw
                                 size={20}
                                 className="admin-spin"
                             />
+
                             Loading dashboard data...
+
                         </div>
 
                     ) : error ? (
 
                         <div className="admin-error" role="alert">
+
                             <AlertCircle size={19} />
+
                             {error}
+
                         </div>
 
                     ) : complaints.length === 0 ? (
 
                         <div className="admin-empty">
+
                             <FileText size={35} />
 
                             <h3>
@@ -673,13 +917,14 @@ useEffect(() => {
                                     ? "Try changing your search or filters."
                                     : "New citizen reports will appear here."}
                             </p>
+
                         </div>
 
                     ) : (
 
                         <>
 
-                            {/* Complaint cards */}
+                            {/* COMPLAINT CARDS */}
                             <div className="admin-complaint-grid">
 
                                 {displayedComplaints.map((complaint) => {
@@ -700,8 +945,7 @@ useEffect(() => {
                                     const assignedWorker =
                                         complaint.assignedTo;
 
-                                    // Backend stores image URLs as strings.
-                                    // This also supports older object-shaped data.
+                                    // Supports URL strings and older object-shaped images.
                                     const firstImage = complaint.images?.[0];
 
                                     const complaintImage =
@@ -710,27 +954,35 @@ useEffect(() => {
                                             : firstImage?.url;
 
                                     return (
+
                                         <article
                                             className="admin-complaint-card"
                                             key={complaint._id}
                                         >
 
-                                            {/* Image */}
+                                            {/* IMAGE */}
                                             <div className="admin-card-image">
 
                                                 {complaintImage ? (
+
                                                     <img
                                                         src={complaintImage}
                                                         alt={complaint.title}
                                                         loading="lazy"
                                                     />
+
                                                 ) : (
+
                                                     <div className="admin-image-placeholder">
+
                                                         <FileText size={30} />
+
                                                         <span>
                                                             NO IMAGE AVAILABLE
                                                         </span>
+
                                                     </div>
+
                                                 )}
 
                                                 <span
@@ -741,7 +993,8 @@ useEffect(() => {
 
                                             </div>
 
-                                            {/* Card content */}
+
+                                            {/* CARD CONTENT */}
                                             <div className="admin-card-content">
 
                                                 <div className="admin-card-topline">
@@ -758,17 +1011,21 @@ useEffect(() => {
 
                                                 </div>
 
+
                                                 <h3>{complaint.title}</h3>
+
 
                                                 <p className="admin-card-description">
                                                     {complaint.description ||
                                                         "No description provided."}
                                                 </p>
 
-                                                {/* Information */}
+
+                                                {/* INFORMATION */}
                                                 <div className="admin-card-information">
 
                                                     <div>
+
                                                         <span>
                                                             <MapPin size={12} />
                                                             LOCATION
@@ -777,9 +1034,12 @@ useEffect(() => {
                                                         <p>
                                                             {getLocation(complaint.location)}
                                                         </p>
+
                                                     </div>
 
+
                                                     <div>
+
                                                         <span>
                                                             <Users size={12} />
                                                             REPORTED BY
@@ -789,9 +1049,12 @@ useEffect(() => {
                                                             {complaint.reportedBy?.name ||
                                                                 "Unknown"}
                                                         </p>
+
                                                     </div>
 
+
                                                     <div>
+
                                                         <span>
                                                             REPORTED ON
                                                         </span>
@@ -799,16 +1062,19 @@ useEffect(() => {
                                                         <p>
                                                             {formatDate(complaint.createdAt)}
                                                         </p>
+
                                                     </div>
 
                                                 </div>
 
-                                                {/* Worker assignment */}
+
+                                                {/* WORKER ASSIGNMENT */}
                                                 <div className="admin-card-assignment">
 
                                                     <span className="assignment-label">
                                                         WORKER ASSIGNMENT
                                                     </span>
+
 
                                                     {assignedWorker ? (
 
@@ -846,20 +1112,24 @@ useEffect(() => {
                                                                 }
                                                                 aria-label={`Select worker for ${complaint.title}`}
                                                             >
+
                                                                 <option value="">
                                                                     Select worker
                                                                 </option>
 
                                                                 {workers.map((worker) => (
+
                                                                     <option
                                                                         key={worker._id}
                                                                         value={worker._id}
                                                                     >
                                                                         {worker.name}
                                                                     </option>
+
                                                                 ))}
 
                                                             </select>
+
 
                                                             <button
                                                                 type="button"
@@ -889,7 +1159,8 @@ useEffect(() => {
 
                                                 </div>
 
-                                                {/* Footer */}
+
+                                                {/* FOOTER */}
                                                 <div className="admin-card-footer">
 
                                                     <Link
@@ -906,12 +1177,14 @@ useEffect(() => {
                                             </div>
 
                                         </article>
+
                                     );
                                 })}
 
                             </div>
 
-                            {/* Server-side pagination */}
+
+                            {/* SERVER-SIDE PAGINATION */}
                             <div className="admin-pagination">
 
                                 <p>
@@ -922,6 +1195,7 @@ useEffect(() => {
                                     {" of "}
                                     {pagination.totalComplaints} complaints
                                 </p>
+
 
                                 <div className="pagination-buttons">
 

@@ -10,32 +10,148 @@ const {
 } = require("../services/imageUploadService");
 
 // Register a complaint with optional image attachments.
+
 const registerComplaint = async (req, res) => {
     const uploadedImages = [];
 
     try {
-        const { title, description, category, location } = req.body;
+        let {
+            title,
+            description,
+            category,
+            location,
+            locationDetails
+        } = req.body;
+
+        // Parse locationDetails when received through FormData.
+        if (typeof locationDetails === "string") {
+            try {
+                locationDetails = JSON.parse(locationDetails);
+            } catch {
+                return res.status(400).json({
+                    message: "Invalid location details format."
+                });
+            }
+        }
+
+        // Validate locationDetails structure.
+        if (
+            locationDetails !== undefined &&
+            (
+                typeof locationDetails !== "object" ||
+                locationDetails === null ||
+                Array.isArray(locationDetails)
+            )
+        ) {
+            return res.status(400).json({
+                message: "Invalid location details."
+            });
+        }
+
+        let formattedLocationDetails;
+
+        if (locationDetails) {
+            const {
+                address = "",
+                description: locationDescription = "",
+                coordinates,
+                source = "MANUAL"
+            } = locationDetails;
+
+            if (
+                typeof address !== "string" ||
+                typeof locationDescription !== "string"
+            ) {
+                return res.status(400).json({
+                    message: "Invalid location address or description."
+                });
+            }
+
+            if (
+                address.length > 300 ||
+                locationDescription.length > 300
+            ) {
+                return res.status(400).json({
+                    message: "Location address or description is too long."
+                });
+            }
+
+            const allowedSources = ["MAP_PIN", "GPS", "MANUAL"];
+
+            if (!allowedSources.includes(source)) {
+                return res.status(400).json({
+                    message: "Invalid location source."
+                });
+            }
+
+            formattedLocationDetails = {
+                address: address.trim(),
+                description: locationDescription.trim(),
+                source
+            };
+
+            // Validate GeoJSON coordinates when provided.
+            if (coordinates !== undefined && coordinates !== null) {
+                if (
+                    typeof coordinates !== "object" ||
+                    coordinates.type !== "Point" ||
+                    !Array.isArray(coordinates.coordinates) ||
+                    coordinates.coordinates.length !== 2
+                ) {
+                    return res.status(400).json({
+                        message: "Invalid location coordinates."
+                    });
+                }
+
+                const [longitude, latitude] = coordinates.coordinates;
+
+                if (
+                    typeof longitude !== "number" ||
+                    typeof latitude !== "number" ||
+                    !Number.isFinite(longitude) ||
+                    !Number.isFinite(latitude) ||
+                    longitude < -180 ||
+                    longitude > 180 ||
+                    latitude < -90 ||
+                    latitude > 90
+                ) {
+                    return res.status(400).json({
+                        message: "Please provide valid longitude and latitude."
+                    });
+                }
+
+                formattedLocationDetails.coordinates = {
+                    type: "Point",
+                    coordinates: [longitude, latitude]
+                };
+            }
+        }
+
+        // Use the legacy location field for frontend compatibility.
+        location =
+            typeof location === "string" && location.trim()
+                ? location.trim()
+                : formattedLocationDetails?.address;
 
         // Validate required complaint information.
-        if (!title || !description || !category || !location) {
+        if (
+            typeof title !== "string" ||
+            !title.trim() ||
+            typeof description !== "string" ||
+            !description.trim() ||
+            typeof category !== "string" ||
+            !category.trim() ||
+            typeof location !== "string" ||
+            !location.trim()
+        ) {
             return res.status(400).json({
-                message: "Please provide all required fields.",
+                message: "Please provide all required fields."
             });
         }
 
         const files = req.files || [];
 
-        console.log("Received image files:", files.length);
-console.log(
-    "Received file details:",
-    files.map((file) => ({
-        name: file.originalname,
-        size: file.size,
-        mimetype: file.mimetype,
-    }))
-);
-
-        // Upload all selected images to Cloudinary.
+        // Upload selected images to Cloudinary.
         const uploadResults = await Promise.allSettled(
             files.map((file) => uploadImage(file.buffer))
         );
@@ -46,66 +162,74 @@ console.log(
                 uploadedImages.push(result.value);
             }
         });
-        console.log("Cloudinary upload results:", uploadResults);
-console.log("Images prepared for MongoDB:", uploadedImages);
 
-        // If any upload failed, remove successful uploads.
-        const uploadFailed = uploadResults.some(
+        // Clean up successful uploads if any upload failed.
+        const failedUpload = uploadResults.find(
             (result) => result.status === "rejected"
         );
 
-        if (uploadFailed) {
-            const failedUpload = uploadResults.find(
-    (result) => result.status === "rejected"
-);
+        if (failedUpload) {
+            console.error(
+                "Complaint image upload failed:",
+                failedUpload.reason
+            );
 
-console.error(
-    "Image upload failed:",
-    failedUpload?.reason
-);
             await Promise.allSettled(
-                uploadedImages.map((image) => deleteImage(image.publicId))
+                uploadedImages.map((image) =>
+                    deleteImage(image.publicId)
+                )
             );
 
             return res.status(502).json({
-                message: "Unable to upload complaint images. Please try again.",
+                message: "Unable to upload complaint images. Please try again."
             });
         }
 
-        // Create the complaint with secure Cloudinary image URLs.
-        const newComplaint = await Complaint.create({
-            title,
-            description,
-            category,
-            location,
+        // Prepare complaint data.
+        const complaintData = {
+            title: title.trim(),
+            description: description.trim(),
+            category: category.trim(),
+            location: location.trim(),
             reportedBy: req.user.userId,
-            images: uploadedImages.map((image) => image.url),
-        });
+            images: uploadedImages.map((image) => image.url)
+        };
+
+        // Add structured location only when provided.
+        if (formattedLocationDetails) {
+            complaintData.locationDetails = formattedLocationDetails;
+        }
+
+        // Save complaint to MongoDB.
+        const newComplaint = await Complaint.create(complaintData);
 
         return res.status(201).json({
             message: "Complaint registered successfully.",
-            complaint: newComplaint,
+            complaint: newComplaint
         });
 
     } catch (err) {
-        // Remove uploaded Cloudinary images if database saving fails.
+        // Clean up uploaded images if database saving fails.
         await Promise.allSettled(
-            uploadedImages.map((image) => deleteImage(image.publicId))
+            uploadedImages.map((image) =>
+                deleteImage(image.publicId)
+            )
         );
 
         console.error("Register complaint error:", err);
 
         if (err.name === "ValidationError") {
             return res.status(400).json({
-                message: err.message,
+                message: err.message
             });
         }
 
         return res.status(500).json({
-            message: "Unable to register complaint.",
+            message: "Unable to register complaint."
         });
     }
 };
+
 
 // Add additional images to an existing complaint.
 const addComplaintImages = async (req, res) => {
