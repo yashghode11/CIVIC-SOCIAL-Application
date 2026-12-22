@@ -84,8 +84,7 @@ const complaintSchema = new mongoose.Schema(
             coordinates: {
                 type: {
                     type: String,
-                    enum: ["Point"],
-                    default: "Point"
+                    enum: ["Point"]
                 },
 
                 coordinates: {
