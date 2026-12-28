@@ -19,9 +19,10 @@ app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS) || 0);
 // Configure application middleware
 
 const allowedOrigins = [
-       "http://10.205.221.30:5173",
-    process.env.CLIENT_ORIGIN
-].filter(Boolean);;
+    "http://localhost:5173",
+    "http://10.205.221.30:5173",
+    process.env.CLIENT_ORIGIN?.replace(/\/+$/, ""),
+].filter(Boolean);
 
 app.use(
     cors({
