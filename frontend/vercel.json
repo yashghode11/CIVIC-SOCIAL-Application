@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/api/*", "destination": "https://civic-social-application.onrender.com/*" },
+    { "source": "/api/:path*", "destination": "https://civic-social-application.onrender.com" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
