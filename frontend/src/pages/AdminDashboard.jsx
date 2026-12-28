@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 
 import api from "../services/api";
+import AdminMapPanel from "../components/AdminMapPanel";
 
 
 // ==========================================
@@ -877,6 +878,15 @@ function AdminDashboard() {
 
 
                     {/* LOADING */}
+                    <AdminMapPanel
+                        search={debouncedSearch}
+                        status={statusFilter}
+                        category={categoryFilter}
+                        version={stats}
+                        workers={workers}
+                        onAssigned={() => { fetchComplaints(); fetchDashboardStats(); }}
+                    />
+
                     {loading ? (
 
                         <div className="admin-message">
