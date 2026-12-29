@@ -22,12 +22,23 @@ const {
 
 const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 10,
+    limit: 100,
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: {
         message: "Too many login attempts. Please try again after 15 minutes.",
     },
+});
+
+// Per-account limit: holds even if the client's IP changes or is faked
+const accountLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,      // 15-minute window
+    limit: 10,                     // 10 failures per email
+    skipSuccessfulRequests: true,  // successful logins don't count
+    standardHeaders: false,
+    legacyHeaders: false,
+    keyGenerator: (req) => String(req.body?.email || "").trim().toLowerCase(),
+    message: { message: "Too many failed attempts for this account. Try again in 15 minutes." },
 });
 
 // ==========================================
@@ -37,7 +48,7 @@ const loginLimiter = rateLimit({
 
 const registerLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,
-    limit: 5,
+    limit: 20,
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: {
@@ -51,7 +62,7 @@ const registerLimiter = rateLimit({
 
 router.post("/register", registerLimiter, registerUser);
 
-router.post("/login", loginLimiter, loginUser);
+router.post("/login", loginLimiter, accountLimiter, loginUser);
 
 router.get("/me", authMiddleware, getCurrentUser);
 
