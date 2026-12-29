@@ -8,6 +8,9 @@ import ComplaintDetails from "./pages/ComplaintDetails";
 import AdminDashboard from "./pages/AdminDashboard";
 import WorkerDashboard from "./pages/WorkerDashboard";
 
+import ProtectedRoute from "./components/ProtectedRoute";
+import NotFound from "./pages/NotFound";
+
 function App() {
   return (
     <BrowserRouter>
@@ -15,12 +18,12 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/complaints/new" element={<NewComplaint />} />
-        <Route path="/complaints/:id" element={<ComplaintDetails />} />
-        <Route path="/admin" element={<AdminDashboard />} />
-        <Route path="/worker" element={<WorkerDashboard />} />
-        
+        <Route path="/dashboard" element={<ProtectedRoute roles={["CITIZEN"]}><Dashboard /></ProtectedRoute>} />
+        <Route path="/complaints/new" element={<ProtectedRoute roles={["CITIZEN"]}><NewComplaint /></ProtectedRoute>} />
+        <Route path="/complaints/:id" element={<ProtectedRoute><ComplaintDetails /></ProtectedRoute>} />
+        <Route path="/admin" element={<ProtectedRoute roles={["ADMIN"]}><AdminDashboard /></ProtectedRoute>} />
+        <Route path="/worker" element={<ProtectedRoute roles={["WORKER"]}><WorkerDashboard /></ProtectedRoute>} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
   );

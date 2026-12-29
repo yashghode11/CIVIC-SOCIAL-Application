@@ -171,6 +171,7 @@ function AdminDashboard() {
     useEffect(() => {
         const timer = setTimeout(() => {
             setDebouncedSearch(searchTerm.trim());
+            setCurrentPage(1);
         }, 350);
 
         return () => clearTimeout(timer);
@@ -494,15 +495,6 @@ function AdminDashboard() {
     // 13. RESET PAGE WHEN FILTERS CHANGE
     // ==========================================
 
-    useEffect(() => {
-        setCurrentPage(1);
-
-    }, [
-        debouncedSearch,
-        statusFilter,
-        categoryFilter,
-        sortBy,
-    ]);
 
 
     // ==========================================
@@ -796,9 +788,10 @@ function AdminDashboard() {
 
                         <select
                             value={statusFilter}
-                            onChange={(event) =>
-                                setStatusFilter(event.target.value)
-                            }
+                            onChange={(event) => {
+                                setStatusFilter(event.target.value);
+                                setCurrentPage(1);
+                            }}
                             aria-label="Filter by status"
                         >
 
@@ -817,9 +810,10 @@ function AdminDashboard() {
 
                         <select
                             value={categoryFilter}
-                            onChange={(event) =>
-                                setCategoryFilter(event.target.value)
-                            }
+                            onChange={(event) => {
+                                setCategoryFilter(event.target.value);
+                                setCurrentPage(1);
+                            }}
                             aria-label="Filter by category"
                         >
 
@@ -840,9 +834,10 @@ function AdminDashboard() {
 
                         <select
                             value={sortBy}
-                            onChange={(event) =>
-                                setSortBy(event.target.value)
-                            }
+                            onChange={(event) => {
+                                setSortBy(event.target.value);
+                                setCurrentPage(1);
+                            }}
                             aria-label="Sort complaints"
                         >
 

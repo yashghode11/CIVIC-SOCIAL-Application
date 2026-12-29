@@ -1,112 +1,42 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../services/api";
-import "./Register.css";
+import AuthLayout from "../components/layout/AuthLayout";
+import Alert from "../components/ui/Alert";
+import Button from "../components/ui/Button";
+import Input from "../components/ui/Input";
 
-function Register() {
-    const navigate = useNavigate();
+export default function Register() {
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-    const [formData, setFormData] = useState({
-        name: "",
-        email: "",
-        password: "",
-    });
+  const submit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      await api.post("/auth/register", form);
+      navigate("/login", { state: { registered: true } });
+    } catch (err) {
+      setError(err.response?.data?.message || "Registration failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const [error, setError] = useState("");
-    const [loading, setLoading] = useState(false);
-
-    const handleChange = (event) => {
-        setFormData({
-            ...formData,
-            [event.target.name]: event.target.value,
-        });
-    };
-
-    const handleSubmit = async (event) => {
-        event.preventDefault();
-        setError("");
-        setLoading(true);
-
-        try {
-            await api.post("/auth/register", formData);
-            navigate("/login");
-        } catch (err) {
-            setError(
-                err.response?.data?.message ||
-                "Registration failed. Please try again."
-            );
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    return (
-        <main className="register-page">
-            <div className="register-card">
-                <Link to="/" className="register-brand">
-                    Civic<span>Social</span>
-                </Link>
-
-                <h1>Create your account</h1>
-                <p className="register-subtitle">
-                    Join your community and help make a difference.
-                </p>
-
-                {error && (
-                    <p className="register-error" role="alert">
-                        {error}
-                    </p>
-                )}
-
-                <form onSubmit={handleSubmit}>
-                    <label htmlFor="name">Full name</label>
-                    <input
-                        id="name"
-                        name="name"
-                        type="text"
-                        placeholder="Enter your full name"
-                        value={formData.name}
-                        onChange={handleChange}
-                        autoComplete="name"
-                        required
-                    />
-
-                    <label htmlFor="email">Email address</label>
-                    <input
-                        id="email"
-                        name="email"
-                        type="email"
-                        placeholder="you@example.com"
-                        value={formData.email}
-                        onChange={handleChange}
-                        autoComplete="email"
-                        required
-                    />
-
-                    <label htmlFor="password">Password</label>
-                    <input
-                        id="password"
-                        name="password"
-                        type="password"
-                        placeholder="Create a password"
-                        value={formData.password}
-                        onChange={handleChange}
-                        autoComplete="new-password"
-                        required
-                    />
-
-                    <button type="submit" disabled={loading}>
-                        {loading ? "Creating account..." : "Create Account"}
-                    </button>
-                </form>
-
-                <p className="register-footer">
-                    Already have an account? <Link to="/login">Log in</Link>
-                </p>
-            </div>
-        </main>
-    );
+  return (
+    <AuthLayout title="Create your account">
+      <Alert>{error}</Alert>
+      <form className="grid gap-4" onSubmit={submit}>
+        <Input label="Full name" name="name" autoComplete="name" required value={form.name} onChange={change} />
+        <Input label="Email" type="email" name="email" autoComplete="email" required value={form.email} onChange={change} />
+        <Input label="Password" type="password" name="password" autoComplete="new-password" required minLength={8} hint="At least 8 characters" value={form.password} onChange={change} />
+        <Button type="submit" disabled={loading}>{loading ? "Creating account" : "Create account"}</Button>
+      </form>
+      <p>Already registered? <Link to="/login">Log in</Link></p>
+    </AuthLayout>
+  );
 }
-
-export default Register;
